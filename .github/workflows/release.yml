@@ -1,0 +1,33 @@
+name: Build release
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.1.0)"
+        required: true
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+      - name: Test
+        run: GOFLAGS=-mod=mod GOPROXY=off go test ./...
+      - name: Build Amber.exe
+        run: sh build.sh && test -s Amber.exe
+      - name: Package
+        run: zip -q Amber-Windows.zip Amber.exe README.md LICENSE
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag }}
+          name: Amber ${{ inputs.tag }}
+          make_latest: true
+          body: |
+            **New in 1.1:** English (follows the Windows language), weather in the menu bar with a 5-day forecast, hot corners, a wallpaper that changes through the day, and unit conversion in Search.
+
+            Download **`Amber-Windows.zip`**, unzip and run `Amber.exe` (Windows 10 / 11). If Windows SmartScreen appears: **More info → Run anyway**.
+          files: Amber-Windows.zip

@@ -1,0 +1,623 @@
+<!doctype html>
+<html lang="lt">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  html, body { background: transparent; }
+  #bar {
+    position: fixed; left: 0; right: 0; top: 0; height: 28px; z-index: 10;
+    display: flex; align-items: center; justify-content: space-between;
+    color: var(--bar-fg, #fff); font-size: 13px; overflow: hidden;
+  }
+  #bar .wall { position: absolute; inset: 0; background-repeat: no-repeat; z-index: -2; }
+  #bar .tint { position: absolute; inset: 0; z-index: -1; background: var(--bar-tint, rgba(0,0,0,.2)); }
+  .notransp #bar .wall { display: none; }
+  .notransp #bar .tint { background: var(--menu-solid); }
+  .notransp #bar { --bar-fg: var(--fg) !important; }
+  .side { display: flex; align-items: center; height: 100%; padding: 0 6px; gap: 1px; }
+  .item {
+    height: 22px; padding: 0 9px; border-radius: 5px; display: flex; align-items: center; gap: 5px;
+    white-space: nowrap; position: relative;
+  }
+  .item:hover, .item.open { background: var(--bar-hover, rgba(255,255,255,.2)); }
+  .item svg.i { width: 17px; height: 17px; }
+  .item.logo svg.i { width: 15px; height: 15px; --logo-hl: transparent; }
+  .item.app { font-weight: 700; }
+  .item.lang { font-size: 11px; font-weight: 700; padding: 0 7px; }
+  .item.lang span { border: 1.3px solid currentColor; border-radius: 4px; padding: 0 3px; line-height: 14px; }
+  .item.clock { font-variant-numeric: tabular-nums; }
+  .wifi .w1, .wifi .w2, .wifi .w3 { transition: opacity .2s; }
+  .sig1 .w2, .sig1 .w3, .sig2 .w3 { opacity: .3; }
+  .bat { display: flex; align-items: center; gap: 5px; font-size: 12px; }
+  .bat svg { width: 25px; height: 13px; }
+
+  /* dropdowns */
+  .dd {
+    position: fixed; top: 27px; z-index: 20; min-width: 230px; padding: 5px;
+    background: var(--menu-solid); border-radius: 9px; box-shadow: var(--shadow); color: var(--fg);
+    animation: none;
+  }
+  .dd .mi { display: flex; align-items: center; gap: 8px; height: 24px; padding: 0 10px; border-radius: 5px; white-space: nowrap; }
+  .dd .mi .lbl { flex: 1; }
+  .dd .mi .key { color: var(--fg3); font-size: 12px; margin-left: 28px; }
+  .dd .mi .ico { display: flex; color: var(--fg2); }
+  .dd .mi:not(.off):hover { background: var(--accent); color: var(--accent-fg); }
+  .dd .mi:not(.off):hover .key, .dd .mi:not(.off):hover .ico { color: inherit; opacity: .85; }
+  .dd .mi.off { opacity: .45; }
+  .dd .mi.bold { font-weight: 600; }
+  .dd .sep { height: 1px; background: var(--line2); margin: 5px 10px; }
+  .dd .hdr { padding: 6px 10px 3px; font-size: 11.5px; font-weight: 600; color: var(--fg3); }
+  .dd .info { padding: 2px 10px 4px; color: var(--fg2); font-size: 12px; }
+  .item.weather .wx { white-space: nowrap; }
+  .dd.wxd { min-width: 240px; padding: 10px 8px 6px; }
+  .wxcity { padding: 0 8px; font-weight: 700; }
+  .wxnow { display: flex; align-items: baseline; gap: 10px; padding: 2px 8px 8px; color: var(--fg2); }
+  .wxnow .big { font-size: 30px; font-weight: 300; color: var(--fg); }
+  .wxday { display: grid; grid-template-columns: 1fr 26px 36px 36px; align-items: center; height: 26px; padding: 0 8px; }
+  .wxday .i { text-align: center; }
+  .wxday .t { text-align: right; font-variant-numeric: tabular-nums; }
+  .wxday .t.lo { color: var(--fg3); }
+  .dd .title { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px 6px; font-weight: 700; }
+  .net { display: flex; align-items: center; gap: 9px; height: 30px; padding: 0 8px; border-radius: 6px; }
+  .net:hover { background: var(--hover); }
+  .net .dot { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--field); }
+  .net .dot svg { width: 15px; height: 15px; }
+  .net.on .dot { background: var(--accent); color: var(--accent-fg); }
+  .net .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .net .lk { color: var(--fg3); display: flex; }
+  .net .lk svg { width: 13px; height: 13px; }
+
+  /* control center */
+  .cc { width: 330px; padding: 10px; display: grid; gap: 10px; grid-template-columns: 1fr 1fr; }
+  .tile { background: var(--card); border-radius: 13px; padding: 10px; box-shadow: 0 0 0 .5px var(--line), 0 1px 2px rgba(0,0,0,.06); }
+  :root.dark .tile { background: rgba(255,255,255,.07); }
+  .tile.wide { grid-column: span 2; }
+  .tile.stack { display: grid; gap: 10px; }
+  .tog { display: flex; align-items: center; gap: 9px; border-radius: 9px; }
+  .tog .c { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--field); flex: none; }
+  .tog .c svg { width: 16px; height: 16px; }
+  .tog.on .c { background: var(--accent); color: var(--accent-fg); }
+  .tog .t { line-height: 1.2; overflow: hidden; }
+  .tog .t b { display: block; font-size: 12.5px; font-weight: 600; }
+  .tog .t span { display: block; font-size: 11px; color: var(--fg2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tog:hover .c { filter: brightness(.95); }
+  .tile.big { display: flex; flex-direction: column; justify-content: center; gap: 4px; }
+  .tile.big .tog { padding: 2px 0; }
+  .sl b { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 6px; }
+  .sl .row { display: flex; align-items: center; gap: 8px; }
+  .sl .row svg { width: 16px; height: 16px; color: var(--fg2); }
+  .sl .dev { font-size: 11px; color: var(--fg2); margin-top: 4px; }
+  .minis { grid-column: span 2; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .mini { height: 62px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-size: 10.5px; color: var(--fg2); text-align: center; line-height: 1.1; }
+  .mini svg { width: 19px; height: 19px; color: var(--fg); }
+  .mini:hover { background: var(--hover); }
+
+  /* calendar */
+  .cal { width: 280px; padding: 12px; }
+  .cal .now { font-size: 30px; font-weight: 300; font-family: var(--font-display); font-variant-numeric: tabular-nums; }
+  .cal .day { color: var(--fg2); margin-bottom: 12px; }
+  .cal .mh { display: flex; align-items: center; justify-content: space-between; font-weight: 700; margin-bottom: 6px; }
+  .cal .mh button { border: none; background: none; width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; }
+  .cal .mh button:hover { background: var(--hover); }
+  .cal .g { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; gap: 2px; }
+  .cal .g span { height: 30px; display: grid; place-items: center; border-radius: 50%; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .cal .g .wd { font-size: 11px; color: var(--fg3); font-weight: 600; height: 22px; }
+  .cal .g .o { color: var(--fg3); }
+  .cal .g .td { background: var(--accent); color: var(--accent-fg); font-weight: 700; }
+  .cal .g .we:not(.td):not(.o) { color: var(--fg2); }
+</style>
+</head>
+<body>
+<div id="bar">
+  <div class="wall"></div><div class="tint"></div>
+  <div class="side" id="left"></div>
+  <div class="side" id="right"></div>
+</div>
+<script src="i18n.js"></script>
+<script src="common.js"></script>
+<script>
+'use strict';
+let front = { name: 'Failai', page: 'finder' };
+let status = { battery: {}, wifi: {}, volume: {} };
+let weather = { ok: false };
+let openName = null, dd = null, expanded = false;
+
+const MENUS = {
+  logo: () => [
+    { label: 'Apie šį kompiuterį', act: () => api('/api/window', { page: 'settings', arg: 'about' }) },
+    '-',
+    { label: 'Nustatymai…', act: () => api('/api/window', { page: 'settings' }) },
+    { label: 'Programos', act: () => api('/api/launchpad', { open: true }) },
+    { label: 'Windows nustatymai…', act: () => api('/api/open', { path: 'ms-settings:' }) },
+    '-',
+    { label: 'Priverstinai uždaryti…', key: 'Ctrl+Shift+Esc', act: () => api('/api/open', { path: 'taskmgr.exe' }) },
+    '-',
+    { label: 'Užmigdyti', act: () => power('sleep') },
+    { label: 'Paleisti iš naujo…', act: () => power('restart') },
+    { label: 'Išjungti…', act: () => power('shutdown') },
+    '-',
+    { label: 'Užrakinti ekraną', key: 'Win+L', act: () => api('/api/power', { what: 'lock' }) },
+    { label: 'Atsijungti (' + (STATE.user || '') + ')…', act: () => power('logout') },
+    '-',
+    { label: 'Išeiti iš Amber', act: quitAmber },
+  ],
+  app: () => [
+    { label: 'Apie „' + front.name + '“', off: true },
+    '-',
+    { label: 'Slėpti kitus', act: () => am('hideothers') },
+    { label: 'Rodyti visus', act: () => am('showall') },
+    '-',
+    { label: 'Uždaryti „' + front.name + '“', act: () => am('quit') },
+  ],
+  file: () => front.page === 'finder' ? [
+    { label: 'Naujas langas', key: 'Ctrl+N', act: () => api('/api/window', { page: 'finder' }) },
+    { label: 'Naujas aplankas', key: 'Ctrl+Shift+N', act: () => am('newfolder') },
+    '-',
+    { label: 'Atidaryti', key: 'Enter', act: () => am('enter') },
+    { label: 'Uždaryti langą', key: 'Ctrl+W', act: () => am('close') },
+    '-',
+    { label: 'Perkelti į šiukšlinę', key: 'Delete', act: () => am('delete') },
+  ] : [
+    { label: 'Naujas', key: 'Ctrl+N', act: () => am('new') },
+    { label: 'Nauja kortelė', key: 'Ctrl+T', act: () => am('newtab') },
+    { label: 'Atidaryti…', key: 'Ctrl+O', act: () => am('open') },
+    '-',
+    { label: 'Išsaugoti', key: 'Ctrl+S', act: () => am('save') },
+    { label: 'Išsaugoti kaip…', key: 'Ctrl+Shift+S', act: () => am('saveas') },
+    '-',
+    { label: 'Spausdinti…', key: 'Ctrl+P', act: () => am('print') },
+    '-',
+    { label: 'Uždaryti langą', key: 'Alt+F4', act: () => am('close') },
+  ],
+  edit: () => [
+    { label: 'Atšaukti', key: 'Ctrl+Z', act: () => am('undo') },
+    { label: 'Pakartoti', key: 'Ctrl+Y', act: () => am('redo') },
+    '-',
+    { label: 'Iškirpti', key: 'Ctrl+X', act: () => am('cut') },
+    { label: 'Kopijuoti', key: 'Ctrl+C', act: () => am('copy') },
+    { label: 'Įklijuoti', key: 'Ctrl+V', act: () => am('paste') },
+    { label: 'Pažymėti viską', key: 'Ctrl+A', act: () => am('selectall') },
+    '-',
+    { label: 'Rasti…', key: 'Ctrl+F', act: () => am('find') },
+    '-',
+    { label: 'Iškarpinės istorija', key: 'Win+V', act: () => am('clipboard') },
+    { label: 'Jaustukai ir simboliai', key: 'Win+.', act: () => am('emoji') },
+  ],
+  view: () => [
+    { label: 'Padidinti mastelį', key: 'Ctrl++', act: () => am('zoomin') },
+    { label: 'Sumažinti mastelį', key: 'Ctrl+−', act: () => am('zoomout') },
+    { label: 'Tikras dydis', key: 'Ctrl+0', act: () => am('zoomreset') },
+    '-',
+    { label: 'Visas ekranas', key: 'F11', act: () => am('fullscreen') },
+    { label: 'Atnaujinti', key: 'F5', act: () => am('reload') },
+  ],
+  go: () => [
+    { label: 'Kompiuteris', act: () => api('/api/window', { page: 'finder', arg: 'computer' }) },
+    { label: 'Darbalaukis', act: () => goPlace('desktop') },
+    { label: 'Atsisiuntimai', act: () => goPlace('downloads') },
+    { label: 'Dokumentai', act: () => goPlace('docs') },
+    { label: 'Paveikslėliai', act: () => goPlace('pictures') },
+    { label: 'Pagrindinis aplankas', act: () => goPlace('home') },
+    '-',
+    { label: 'Šiukšlinė', act: () => api('/api/dock/activate', { id: 'amber:trash' }) },
+  ],
+  window: () => [
+    { label: 'Sumažinti', key: 'Win+↓', act: () => am('minimize') },
+    { label: 'Padidinti / atkurti', act: () => am('maximize') },
+    '-',
+    { label: 'Prilipdyti kairėje', key: 'Win+←', act: () => am('snapleft') },
+    { label: 'Prilipdyti dešinėje', key: 'Win+→', act: () => am('snapright') },
+    '-',
+    { label: 'Užduočių rodinys', key: 'Win+Tab', act: () => am('taskview') },
+    { label: 'Rodyti darbalaukį', key: 'Win+D', act: () => am('desktop') },
+  ],
+  help: () => [
+    { label: 'Programos pagalba', key: 'F1', act: () => am('help') },
+    { label: 'Kaip naudotis Amber', act: () => api('/api/window', { page: 'settings', arg: 'welcome' }) },
+  ],
+};
+
+async function goPlace(kind) {
+  const p = await api('/api/fs/places');
+  const f = p.favorites.find(x => x.kind === kind);
+  if (f) api('/api/window', { page: 'finder', arg: f.path });
+}
+function am(action) {
+  if (front.page === 'finder' && ['newfolder', 'enter', 'delete'].includes(action)) {
+    // Failai handles these keys itself
+    const map = { newfolder: 'newfolder', enter: 'enter', delete: 'delete' };
+    api('/api/appmenu', { action: map[action] });
+    return;
+  }
+  api('/api/appmenu', { action });
+}
+async function power(what) {
+  const t = { restart: ['Ar tikrai norite paleisti kompiuterį iš naujo?', 'Paleisti iš naujo'], shutdown: ['Ar tikrai norite išjungti kompiuterį?', 'Išjungti'], logout: ['Ar tikrai norite atsijungti?', 'Atsijungti'], sleep: null }[what];
+  if (!t) { api('/api/power', { what }); return; }
+  keepExpanded = true;
+  setExpand(true);
+  const ok = await confirmBox({ title: t[0], text: 'Neišsaugoti darbai programose gali būti prarasti.', ok: t[1], icon: logoSVG(56) });
+  keepExpanded = false;
+  if (!dd) setExpand(false);
+  if (ok) api('/api/power', { what });
+}
+async function quitAmber() {
+  keepExpanded = true; setExpand(true);
+  const ok = await confirmBox({ title: 'Išeiti iš Amber?', text: 'Windows užduočių juosta bus vėl parodyta. Amber galėsite paleisti iš naujo bet kada.', ok: 'Išeiti', icon: logoSVG(56) });
+  keepExpanded = false;
+  if (!dd) setExpand(false);
+  if (ok) api('/api/quit', {});
+}
+function logoSVG(s) {
+  return `<svg viewBox="0 0 24 24" width="${s}" height="${s}"><defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd27a"/><stop offset=".55" stop-color="#f29a1c"/><stop offset="1" stop-color="#c25f00"/></linearGradient></defs><path d="M12 2.6c3.9 3.7 6.6 7.4 6.6 11.1a6.6 6.6 0 0 1-13.2 0C5.4 10 8.1 6.3 12 2.6z" fill="url(#lg)"/><path d="M9.3 14.2c.2 1.5 1.2 2.6 2.7 2.9" stroke="rgba(255,255,255,.7)" stroke-width="1.3" fill="none" stroke-linecap="round"/></svg>`;
+}
+
+// ---------- layout ----------
+function buildLeft() {
+  const L = $('#left');
+  L.innerHTML = '';
+  const add = (name, content, cls) => {
+    const it = el('div', { class: 'item ' + (cls || ''), 'data-menu': name, html: content });
+    L.append(it);
+  };
+  add('logo', ico('logo'), 'logo');
+  add('app', esc(front.name), 'app');
+  add('file', 'Failas'); add('edit', 'Taisyti'); add('view', 'Rodinys');
+  if (front.page === 'finder') add('go', 'Eiti');
+  add('window', 'Langas'); add('help', 'Pagalba');
+}
+
+function batterySVG(b) {
+  const pct = Math.max(0, Math.min(100, b.pct || 0));
+  const w = 17 * pct / 100;
+  const col = pct <= 15 && !b.plugged ? '#ff453a' : 'currentColor';
+  const bolt = b.charging || b.plugged ? '<path d="M14.5 2.8l-4 5.4h3l-1.2 4.9 4.2-5.6h-3z" fill="currentColor" stroke="var(--bolt-stroke, rgba(0,0,0,.35))" stroke-width=".6"/>' : '';
+  return `<svg viewBox="0 0 27 14"><rect x=".75" y=".75" width="22.5" height="12.5" rx="3.5" fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="1.2"/><rect x="24.6" y="4.7" width="1.8" height="4.6" rx=".9" fill="currentColor" fill-opacity=".55"/><rect x="2.6" y="2.6" width="${Math.max(1.5, w).toFixed(1)}" height="8.8" rx="2" fill="${col}"/>${bolt}</svg>`;
+}
+
+function buildRight() {
+  const R = $('#right');
+  const c = STATE.config;
+  R.innerHTML = '';
+  const add = (name, html, cls, title) => R.append(el('div', { class: 'item ' + (cls || ''), 'data-menu': name, html, title }));
+  if (c.hideTaskbar) add('taskbar', ico('taskbar'), '', status.taskbar ? 'Slėpti Windows užduočių juostą' : 'Rodyti Windows užduočių juostą (sistemos dėklas)');
+  if (c.showLang && status.lang) add('lang', '<span>' + esc(status.lang) + '</span>', 'lang', 'Klaviatūros kalba (spustelėkite, kad pakeistumėte)');
+  const b = status.battery || {};
+  if (b.has) add('battery', '<span class="bat">' + (c.showBatteryPct ? b.pct + '%' : '') + batterySVG(b) + '</span>');
+  const w = status.wifi || {};
+  if (w.connected) {
+    const sig = w.signal >= 66 ? '' : w.signal >= 33 ? 'sig2' : 'sig1';
+    add('wifi', `<svg class="i wifi ${sig}" viewBox="0 0 24 24">${G.wifi}</svg>`);
+  } else if (w.ethernet) add('wifi', ico('ethernet'));
+  else if (w.has) add('wifi', ico('wifioff'));
+  const v = status.volume || {};
+  if (v.has) add('volume', ico(v.muted || v.level === 0 ? 'mute' : v.level < .4 ? 'volume1' : 'volume'));
+  add('search', ico('search'), '', 'Paieška (' + (c.searchKey || '').replace('alt', 'Alt').replace('ctrl', 'Ctrl').replace('space', 'Tarpas') + ')');
+  add('cc', ico('cc'), '', 'Valdymo centras');
+  if (c.weatherOn && weather.ok) add('weather', '<span class="wx">' + weather.icon + ' ' + Math.round(weather.temp) + '°</span>', 'weather', weather.city + ': ' + weather.text);
+  add('clock', '', 'clock');
+  tickClock();
+}
+
+function tickClock() {
+  const n = new Date(), c = STATE.config;
+  let s = '';
+  if (c.showDate !== false) s += DAYS_SHORT[n.getDay()] + ', ' + MONTHS_SHORT[n.getMonth()] + ' ' + n.getDate() + ' ';
+  s += pad2(n.getHours()) + ':' + pad2(n.getMinutes()) + (c.showSeconds ? ':' + pad2(n.getSeconds()) : '');
+  const ck = $('.item.clock');
+  if (ck && ck.textContent !== s) ck.textContent = s;
+}
+
+// ---------- glass background ----------
+let wallImg = new Image();
+function setWall() {
+  const l = STATE.layout;
+  const w = $('#bar .wall');
+  const url = wallpaperURL(STATE.wallV);
+  w.style.backgroundImage = `url("${url}")`;
+  w.style.backgroundSize = `${l.screenW}px ${l.screenH}px`;
+  w.style.backgroundPosition = '0 0';
+  wallImg = new Image();
+  wallImg.onload = tintBar;
+  wallImg.src = url;
+}
+function tintBar() {
+  const root = document.documentElement.style;
+  if (STATE.dark) {
+    root.setProperty('--bar-fg', '#fff'); root.setProperty('--bar-tint', 'rgba(22,22,26,.55)'); root.setProperty('--bar-hover', 'rgba(255,255,255,.18)');
+    return;
+  }
+  const br = wallImg.naturalWidth ? wallBrightness(wallImg, 0, 0, 1, 0.04) : .5;
+  if (br > 0.62) {
+    root.setProperty('--bar-fg', '#111'); root.setProperty('--bar-tint', 'rgba(255,255,255,.42)'); root.setProperty('--bar-hover', 'rgba(0,0,0,.1)');
+  } else {
+    root.setProperty('--bar-fg', '#fff'); root.setProperty('--bar-tint', 'rgba(0,0,0,.16)'); root.setProperty('--bar-hover', 'rgba(255,255,255,.22)');
+  }
+}
+
+// ---------- dropdowns ----------
+let keepExpanded = false;
+function setExpand(on) {
+  if (on === expanded) return;
+  expanded = on;
+  send('expand', { on });
+}
+
+function itemEl(name) { return $(`.item[data-menu="${name}"]`); }
+
+function closeDD() {
+  if (dd) { dd.remove(); dd = null; }
+  $$('.item.open').forEach(i => i.classList.remove('open'));
+  openName = null;
+  if (!keepExpanded) setExpand(false);
+}
+
+function menuDD(items) {
+  const d = el('div', { class: 'dd' });
+  for (const it of items) {
+    if (it === '-') { d.append(el('div', { class: 'sep' })); continue; }
+    const r = el('div', { class: 'mi' + (it.off ? ' off' : '') }, el('span', { class: 'lbl' }, it.label), it.key ? el('span', { class: 'key' }, it.key) : null);
+    if (!it.off) r.addEventListener('mouseup', () => { closeDD(); it.act && it.act(); });
+    d.append(r);
+  }
+  return d;
+}
+
+async function openDD(name) {
+  if (openName === name) { closeDD(); return; }
+  if (dd) { dd.remove(); dd = null; }
+  $$('.item.open').forEach(i => i.classList.remove('open'));
+  const it = itemEl(name);
+  if (!it) return;
+  // simple actions
+  if (name === 'search') { closeDD(); api('/api/spotlight', {}); return; }
+  if (name === 'lang') { closeDD(); api('/api/lang/next', {}); setTimeout(refreshStatus, 250); return; }
+  if (name === 'taskbar') { closeDD(); const r = await api('/api/taskbar/toggle', {}); status.taskbar = r.on; buildRight(); return; }
+  openName = name;
+  it.classList.add('open');
+  setExpand(true);
+  let d;
+  if (MENUS[name]) d = menuDD(MENUS[name]());
+  else if (name === 'battery') d = batteryDD();
+  else if (name === 'wifi') d = wifiDD();
+  else if (name === 'volume') d = volumeDD();
+  else if (name === 'cc') d = ccDD();
+  else if (name === 'clock') d = calendarDD();
+  else if (name === 'weather') d = weatherDD();
+  if (!d) return;
+  dd = d;
+  document.body.append(d);
+  const r = it.getBoundingClientRect(), w = d.getBoundingClientRect().width;
+  let x = r.left;
+  if (x + w > innerWidth - 6) x = r.right - w;
+  d.style.left = Math.max(6, x) + 'px';
+}
+
+function row(label, act, opts) {
+  opts = opts || {};
+  const r = el('div', { class: 'mi' + (opts.off ? ' off' : '') + (opts.bold ? ' bold' : '') }, opts.icon ? el('span', { class: 'ico', html: ico(opts.icon) }) : null, el('span', { class: 'lbl' }, label), opts.key ? el('span', { class: 'key' }, opts.key) : null);
+  if (act && !opts.off) r.addEventListener('mouseup', () => { closeDD(); act(); });
+  return r;
+}
+
+function batteryDD() {
+  const b = status.battery || {};
+  const d = el('div', { class: 'dd' });
+  d.append(el('div', { class: 'title' }, el('span', null, 'Baterija'), el('span', { style: { fontWeight: 400, color: 'var(--fg2)' } }, b.pct + '%')));
+  let src = b.plugged ? (b.charging ? 'Kraunama' : 'Maitinimo adapteris') : 'Baterija';
+  d.append(el('div', { class: 'info' }, 'Energijos šaltinis: ' + src));
+  if (!b.plugged && b.mins > 0) d.append(el('div', { class: 'info' }, 'Liko apie ' + Math.floor(b.mins / 60) + ' val. ' + (b.mins % 60) + ' min.'));
+  if (b.saver) d.append(el('div', { class: 'info' }, 'Įjungtas energijos taupymas'));
+  d.append(el('div', { class: 'sep' }));
+  d.append(row((STATE.config.showBatteryPct ? '✓ ' : '') + 'Rodyti procentus', () => api('/api/config', { showBatteryPct: !STATE.config.showBatteryPct })));
+  d.append(row('Energijos taupymas…', () => api('/api/open', { path: 'ms-settings:batterysaver' })));
+  d.append(row('Maitinimo nustatymai…', () => api('/api/open', { path: 'ms-settings:powersleep' })));
+  return d;
+}
+
+function signalSVG(s) {
+  const cls = s >= 66 ? '' : s >= 33 ? 'sig2' : 'sig1';
+  return `<svg class="i wifi ${cls}" viewBox="0 0 24 24">${G.wifi}</svg>`;
+}
+
+function wifiDD() {
+  const d = el('div', { class: 'dd', style: { width: '290px' } });
+  const w = status.wifi || {};
+  d.append(el('div', { class: 'title' }, el('span', null, 'Wi‑Fi'), el('span', { style: { fontWeight: 400, color: 'var(--fg2)', fontSize: '12px' } }, w.connected ? 'Prisijungta' : w.has ? 'Neprisijungta' : 'Nėra adapterio')));
+  const list = el('div', null, el('div', { class: 'info' }, 'Ieškoma tinklų…'));
+  d.append(list);
+  d.append(el('div', { class: 'sep' }));
+  if (w.connected) d.append(row('Atsijungti nuo „' + w.ssid + '“', async () => { await api('/api/wifi/disconnect', {}); setTimeout(refreshStatus, 600); }));
+  d.append(row('Kiti tinklai (Windows)…', () => api('/api/wifi/connect', {})));
+  d.append(row('Wi‑Fi nustatymai…', () => api('/api/window', { page: 'settings', arg: 'wifi' })));
+  api('/api/wifi').then(r => {
+    list.innerHTML = '';
+    const nets = r.nets || [];
+    const known = nets.filter(n => n.known || n.connected), other = nets.filter(n => !n.known && !n.connected).slice(0, 8);
+    const mk = n => {
+      const e = el('div', { class: 'net' + (n.connected ? ' on' : '') },
+        el('span', { class: 'dot', html: signalSVG(n.signal) }),
+        el('span', { class: 'nm' }, n.ssid),
+        n.secure ? el('span', { class: 'lk', html: ico('lock') }) : null);
+      e.addEventListener('mouseup', async () => {
+        closeDD();
+        if (n.connected) return;
+        if (n.known) { await api('/api/wifi/connect', { profile: n.profile }); setTimeout(refreshStatus, 2500); }
+        else api('/api/wifi/connect', {});
+      });
+      return e;
+    };
+    if (known.length) { list.append(el('div', { class: 'hdr' }, 'Žinomi tinklai')); known.forEach(n => list.append(mk(n))); }
+    if (other.length) { list.append(el('div', { class: 'hdr' }, 'Kiti tinklai')); other.forEach(n => list.append(mk(n))); }
+    if (!nets.length) list.append(el('div', { class: 'info' }, r.has ? 'Tinklų nerasta' : 'Wi‑Fi adapteris nerastas'));
+  }).catch(() => { });
+  return d;
+}
+
+function slider(value, oninput, onchange) {
+  const s = el('input', { type: 'range', class: 'slider', min: 0, max: 100, value: Math.round(value) });
+  const upd = () => s.style.setProperty('--p', s.value + '%');
+  upd();
+  let last = 0, t = null;
+  s.addEventListener('input', () => {
+    upd();
+    const now = Date.now();
+    clearTimeout(t);
+    if (now - last > 60) { last = now; oninput(+s.value); }
+    else t = setTimeout(() => oninput(+s.value), 70);
+  });
+  if (onchange) s.addEventListener('change', () => onchange(+s.value));
+  return s;
+}
+
+function volumeDD() {
+  const v = status.volume || {};
+  const d = el('div', { class: 'dd', style: { width: '270px' } });
+  d.append(el('div', { class: 'title' }, 'Garsas'));
+  const sl = el('div', { class: 'sl', style: { padding: '0 10px 6px' } },
+    el('div', { class: 'row' }, el('span', { html: ico('volume1') }),
+      slider(v.level * 100, x => api('/api/volume', { level: x / 100 }).then(r => { status.volume = r; buildRight(); reopenMark('volume'); })),
+      el('span', { html: ico('volume') })),
+    el('div', { class: 'dev' }, v.device ? 'Išvestis: ' + v.device : ''));
+  d.append(sl);
+  d.append(el('div', { class: 'sep' }));
+  d.append(row((v.muted ? '✓ ' : '') + 'Nutildyti', () => api('/api/volume', { mute: !v.muted }).then(r => { status.volume = r; buildRight(); })));
+  d.append(row('Garso nustatymai…', () => api('/api/window', { page: 'settings', arg: 'sound' })));
+  return d;
+}
+function reopenMark(name) { const i = itemEl(name); if (i && openName === name) i.classList.add('open'); }
+
+function ccDD() {
+  const w = status.wifi || {}, v = status.volume || {};
+  const d = el('div', { class: 'dd cc' });
+  const tog = (icon, title, sub, on, act) => {
+    const t = el('div', { class: 'tog' + (on ? ' on' : '') }, el('span', { class: 'c', html: ico(icon) }), el('span', { class: 't' }, el('b', null, title), sub ? el('span', null, sub) : null));
+    t.addEventListener('mouseup', act);
+    return t;
+  };
+  d.append(el('div', { class: 'tile big' },
+    tog('wifi', 'Wi‑Fi', w.connected ? w.ssid : w.ethernet ? 'Laidinis tinklas' : 'Neprisijungta', w.connected, () => openDD('wifi')),
+    tog('bluetooth', 'Bluetooth', 'Įrenginiai', false, () => { closeDD(); api('/api/open', { path: 'ms-settings:bluetooth' }); }),
+    tog('project', 'Projektuoti', 'Antras ekranas', false, () => { closeDD(); api('/api/appmenu', { action: 'project' }); })));
+  d.append(el('div', { class: 'tile stack' },
+    tog('moon', 'Tamsus režimas', STATE.dark ? 'Įjungtas' : 'Išjungtas', STATE.dark, async () => {
+      const dark = !STATE.dark;
+      await api('/api/config', { theme: dark ? 'dark' : 'light' });
+      api('/api/theme', { dark });
+      closeDD();
+    }),
+    tog('focus', 'Netrukdyti', 'Pranešimai', false, () => { closeDD(); api('/api/open', { path: 'ms-settings:notifications' }); })));
+  const bright = el('div', { class: 'tile wide sl' }, el('b', null, 'Ekranas'), el('div', { class: 'info', style: { color: 'var(--fg2)', fontSize: '11px' } }, 'Skaitoma…'));
+  d.append(bright);
+  api('/api/brightness').then(r => {
+    bright.lastChild.remove();
+    if (r.v < 0) { bright.append(el('div', { class: 'dev' }, 'Šio ekrano šviesumo valdyti negalima')); return; }
+    bright.append(el('div', { class: 'row' }, el('span', { html: ico('sun') }), slider(r.v, x => api('/api/brightness', { v: x }))));
+  });
+  d.append(el('div', { class: 'tile wide sl' }, el('b', null, 'Garsas'),
+    el('div', { class: 'row' }, el('span', { html: ico(v.muted ? 'mute' : 'volume') }), slider((v.level || 0) * 100, x => api('/api/volume', { level: x / 100 }).then(r => { status.volume = r; })))));
+  const mini = (icon, label, act) => { const m = el('div', { class: 'tile mini', html: ico(icon) }, label); m.addEventListener('mouseup', () => { closeDD(); act(); }); return m; };
+  d.append(el('div', { class: 'minis' },
+    mini('camera', 'Ekrano nuotrauka', () => api('/api/appmenu', { action: 'screenshot' })),
+    mini('copy', 'Iškarpinė', () => api('/api/appmenu', { action: 'clipboard' })),
+    mini('lock', 'Užrakinti', () => api('/api/power', { what: 'lock' })),
+    mini('gear', 'Nustatymai', () => api('/api/window', { page: 'settings' }))));
+  return d;
+}
+
+let calMonth = null;
+function calendarDD() {
+  const d = el('div', { class: 'dd cal' });
+  const n = new Date();
+  calMonth = new Date(n.getFullYear(), n.getMonth(), 1);
+  const now = el('div', { class: 'now' }, pad2(n.getHours()) + ':' + pad2(n.getMinutes()));
+  d.append(now, el('div', { class: 'day' }, DAYS[n.getDay()] + ', ' + MONTHS[n.getMonth()] + ' ' + n.getDate() + (LANG === 'en' ? '' : ' d.')));
+  const head = el('div', { class: 'mh' });
+  const grid = el('div', { class: 'g' });
+  d.append(head, grid);
+  const draw = () => {
+    head.innerHTML = '';
+    head.append(el('button', { html: ico('left'), onmouseup: e => { e.stopPropagation(); calMonth.setMonth(calMonth.getMonth() - 1); draw(); } }),
+      el('span', null, MONTHS_NOM[calMonth.getMonth()] + ' ' + calMonth.getFullYear()),
+      el('button', { html: ico('right'), onmouseup: e => { e.stopPropagation(); calMonth.setMonth(calMonth.getMonth() + 1); draw(); } }));
+    grid.innerHTML = '';
+    [1, 2, 3, 4, 5, 6, 0].forEach(i => grid.append(el('span', { class: 'wd' }, DAYS_SHORT[i])));
+    const first = new Date(calMonth);
+    const off = (first.getDay() + 6) % 7;
+    const start = new Date(first); start.setDate(1 - off);
+    for (let i = 0; i < 42; i++) {
+      const x = new Date(start); x.setDate(start.getDate() + i);
+      const cls = [];
+      if (x.getMonth() !== calMonth.getMonth()) cls.push('o');
+      if (x.toDateString() === n.toDateString()) cls.push('td');
+      if (i % 7 >= 5) cls.push('we');
+      grid.append(el('span', { class: cls.join(' ') }, x.getDate()));
+    }
+  };
+  draw();
+  return d;
+}
+
+// ---------- weather ----------
+function weatherDD() {
+  const d = el('div', { class: 'dd wxd' });
+  if (!weather.ok) { d.append(el('div', { class: 'info' }, 'Orai nepasiekiami')); return d; }
+  d.append(el('div', { class: 'wxcity' }, weather.city),
+    el('div', { class: 'wxnow' }, el('span', { class: 'big' }, weather.icon + ' ' + Math.round(weather.temp) + '°'), el('span', null, weather.text)));
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  (weather.days || []).forEach((w, i) => {
+    const dt = new Date(w.date + 'T12:00:00');
+    const name = i === 0 ? 'Šiandien' : i === 1 ? 'Rytoj' : DAYS[dt.getDay()];
+    d.append(el('div', { class: 'wxday' }, el('span', { class: 'n' }, name), el('span', { class: 'i' }, w.icon),
+      el('span', { class: 't' }, Math.round(w.max) + '°'), el('span', { class: 't lo' }, Math.round(w.min) + '°')));
+  });
+  const up = new Date(weather.updated);
+  d.append(el('div', { class: 'info' }, 'Atnaujinta ' + pad2(up.getHours()) + ':' + pad2(up.getMinutes())));
+  d.append(el('div', { class: 'sep' }));
+  d.append(row('Orų nustatymai…', () => api('/api/window', { page: 'settings', arg: 'menubar' })));
+  return d;
+}
+on('weather', w => { weather = w; if (!openName) buildRight(); });
+
+// ---------- events ----------
+document.addEventListener('mousedown', e => {
+  const it = e.target.closest('.item');
+  if (it) { e.preventDefault(); openDD(it.dataset.menu); return; }
+  if (dd && !dd.contains(e.target) && !e.target.closest('.modal-back')) closeDD();
+});
+document.addEventListener('mouseover', e => {
+  const it = e.target.closest('.item');
+  // like a real menu bar: while a menu is open, hovering another title opens it
+  if (it && openName && it.dataset.menu !== openName && (MENUS[it.dataset.menu] || ['battery', 'wifi', 'volume', 'cc', 'clock', 'weather'].includes(it.dataset.menu)) && (MENUS[openName] || ['battery', 'wifi', 'volume', 'cc', 'clock', 'weather'].includes(openName))) {
+    openDD(it.dataset.menu);
+  }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDD(); });
+
+async function refreshStatus() {
+  try {
+    status = await api('/api/status');
+    if (!openName) buildRight();
+  } catch (e) { }
+}
+
+on('front', f => { front = f; if (!openName) buildLeft(); });
+on('config', () => { buildRight(); });
+on('layout', () => setWall());
+on('theme', () => tintBar());
+document.addEventListener('wallpaper', setWall);
+
+(async function init() {
+  await loadState();
+  buildLeft();
+  setWall();
+  await refreshStatus();
+  weather = await api('/api/weather').catch(() => ({ ok: false }));
+  buildRight();
+  setInterval(tickClock, 1000);
+  setInterval(refreshStatus, 5000);
+})();
+</script>
+</body>
+</html>

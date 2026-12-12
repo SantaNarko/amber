@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<defs>
+<linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9a9aa0"/><stop offset="1" stop-color="#4a4a50"/></linearGradient>
+<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f4f6"/><stop offset="1" stop-color="#b9b9c0"/></linearGradient>
+</defs>
+<rect x="6" y="6" width="116" height="116" rx="27" fill="url(#b)"/>
+<g transform="translate(64 64)">
+<g fill="url(#g)">
+<circle r="30"/>
+<g id="tooth"><rect x="-6" y="-42" width="12" height="16" rx="3"/></g>
+<use href="#tooth" transform="rotate(45)"/><use href="#tooth" transform="rotate(90)"/><use href="#tooth" transform="rotate(135)"/>
+<use href="#tooth" transform="rotate(180)"/><use href="#tooth" transform="rotate(225)"/><use href="#tooth" transform="rotate(270)"/><use href="#tooth" transform="rotate(315)"/>
+</g>
+<circle r="20" fill="#5b5b62"/>
+<circle r="12" fill="url(#g)"/>
+<circle r="6" fill="#5b5b62"/>
+</g>
+</svg>

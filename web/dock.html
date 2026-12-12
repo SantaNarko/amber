@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="lt">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  html, body { background: transparent; height: 100%; }
+  #dock {
+    position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%);
+    display: flex; align-items: flex-end; padding: 0 7px 7px; gap: 0;
+    transition: transform .28s cubic-bezier(.3,.8,.3,1);
+  }
+  #dock.hidden { transform: translateX(-50%) translateY(calc(100% + 12px)); }
+  #bg {
+    position: absolute; left: 0; right: 0; bottom: 0; height: var(--barH, 64px);
+    border-radius: 18px; overflow: hidden; z-index: -1;
+    box-shadow: 0 0 0 .5px var(--dock-border, rgba(255,255,255,.35)) inset, 0 6px 24px rgba(0,0,0,.18);
+  }
+  #bg .wall { position: absolute; left: 0; top: 0; background-repeat: no-repeat; }
+  #bg .tint { position: absolute; inset: 0; background: var(--dock-tint, rgba(255,255,255,.28)); }
+  .notransp #bg .wall { display: none; }
+  .notransp #bg .tint { background: var(--menu-solid); }
+  .it { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; flex: none; }
+  .it img { display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 2px 3px rgba(0,0,0,.22)); pointer-events: none; }
+  .it .box { width: 100%; height: 100%; position: relative; }
+  .it:active .box { filter: brightness(.75); }
+  .it .dot { position: absolute; bottom: -6px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--dock-dot, rgba(0,0,0,.65)); }
+  .it .lbl {
+    position: absolute; bottom: calc(100% + 12px); left: 50%; transform: translateX(-50%);
+    padding: 4px 10px; border-radius: 7px; font-size: 13px; white-space: nowrap;
+    background: var(--menu-solid); color: var(--fg); box-shadow: var(--shadow); display: none; pointer-events: none;
+  }
+  .it .lbl::after { content: ""; position: absolute; left: 50%; bottom: -5px; margin-left: -5px; border: 5px solid transparent; border-bottom: 0; border-top-color: var(--menu-solid); }
+  #dock.hover .it.cur .lbl { display: block; }
+  #dock.menu .it .lbl, #dock.drag .it .lbl { display: none !important; }
+  .sep { width: 1px; align-self: stretch; margin: 10px 7px 3px; background: var(--dock-sep, rgba(0,0,0,.18)); flex: none; }
+  .bounce .box { animation: bounce .62s ease-in-out 3; }
+  @keyframes bounce { 0%, 100% { transform: translateY(0); } 45% { transform: translateY(-38%); } }
+  .it.ph .box { opacity: 0; }
+  .ghost { position: fixed; pointer-events: none; z-index: 50; transition: opacity .15s; }
+  .ghost img { width: 100%; height: 100%; filter: drop-shadow(0 4px 8px rgba(0,0,0,.3)); }
+  .ghost.out { opacity: .55; }
+  .ghost.out::after { content: "Pašalinti"; position: absolute; left: 50%; top: -26px; transform: translateX(-50%); font-size: 12px; padding: 2px 8px; border-radius: 6px; background: var(--menu-solid); color: var(--fg); white-space: nowrap; }
+  .poof { position: fixed; z-index: 60; pointer-events: none; width: 60px; height: 60px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.9), rgba(255,255,255,0) 70%); animation: poof .35s ease-out forwards; }
+  @keyframes poof { from { transform: scale(.4); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+</style>
+</head>
+<body>
+<div id="dock"><div id="bg"><div class="wall"></div><div class="tint"></div></div></div>
+<script src="i18n.js"></script>
+<script src="common.js"></script>
+<script>
+'use strict';
+let items = [], trash = { items: 0 }, lastSig = '';
+let size = 50, mag = 78, magOn = true;
+let hovered = false, menuOpen = false, dragging = null, autoHide = false, shown = true, hideTimer = null;
+let mouseX = -1, raf = 0;
+const dock = $('#dock');
+
+function cfg() {
+  const c = STATE.config;
+  size = c.dockSize || 50;
+  mag = Math.max(size, c.magnifySize || size);
+  magOn = c.magnify !== false;
+  autoHide = !!c.dockAutoHide;
+  document.documentElement.style.setProperty('--barH', (size + 14) + 'px');
+  dock.classList.toggle('hidden', autoHide && !shown);
+}
+
+async function load() {
+  try {
+    const r = await api('/api/dock');
+    const sig = JSON.stringify(r);
+    if (sig === lastSig || dragging) return;
+    lastSig = sig;
+    items = r.items || [];
+    trash = r.trash || { items: 0 };
+    render();
+  } catch (e) { }
+}
+
+function iconSrc(it) { return it.icon ? apiURL(it.icon) : apiURL('/ui/icons/app.svg'); }
+
+function render() {
+  [...dock.querySelectorAll('.it,.sep')].forEach(n => n.remove());
+  const pinned = items.filter(i => i.pinned), recent = items.filter(i => !i.pinned);
+  const add = (it, idx) => {
+    const n = el('div', { class: 'it', 'data-idx': idx },
+      el('div', { class: 'box' }, el('img', { src: iconSrc(it), draggable: 'false', onerror: function () { this.src = apiURL('/ui/icons/app.svg'); } })),
+      el('span', { class: 'lbl' }, it.name || ''));
+    if (it.running) n.append(el('span', { class: 'dot' }));
+    n._it = it;
+    dock.append(n);
+  };
+  pinned.forEach(it => add(it, items.indexOf(it)));
+  if (recent.length) { dock.append(el('div', { class: 'sep' })); recent.forEach(it => add(it, items.indexOf(it))); }
+  dock.append(el('div', { class: 'sep' }));
+  const t = { id: 'amber:trash', name: 'Šiukšlinė', icon: trash.items > 0 ? '/ui/icons/trash-full.svg' : '/ui/icons/trash.svg', pinned: true };
+  const tn = el('div', { class: 'it trash' }, el('div', { class: 'box' }, el('img', { src: apiURL(t.icon), draggable: 'false' })), el('span', { class: 'lbl' }, 'Šiukšlinė'));
+  tn._it = t;
+  dock.append(tn);
+  sizeIcons();
+}
+
+function its() { return [...dock.querySelectorAll('.it')]; }
+
+// magnification (positions are taken at rest so the dock does not wobble)
+function sizeIcons() {
+  const nodes = its();
+  const seps = dock.querySelectorAll('.sep').length;
+  const restW = nodes.length * size + seps * 15 + 14;
+  const restLeft = innerWidth / 2 - restW / 2 + 7;
+  let x = restLeft;
+  const centers = [];
+  for (const n of dock.children) {
+    if (n.classList.contains('it')) { centers.push(x + size / 2); x += size; }
+    else if (n.classList.contains('sep')) x += 15;
+  }
+  const R = size * 2.7;
+  nodes.forEach((n, i) => {
+    let s = size;
+    if (hovered && magOn && mouseX >= 0 && !menuOpen && !dragging) {
+      const d = Math.abs(mouseX - centers[i]);
+      if (d < R) s = size + (mag - size) * (Math.cos(Math.PI * d / R) + 1) / 2;
+    }
+    n.style.width = s + 'px';
+    n.style.height = s + 'px';
+  });
+  placeWall();
+}
+
+let wallImg = null;
+function placeWall() {
+  const l = STATE.layout || {};
+  const bg = $('#bg').getBoundingClientRect();
+  const w = $('#bg .wall');
+  w.style.width = l.screenW + 'px';
+  w.style.height = l.screenH + 'px';
+  w.style.backgroundSize = `${l.screenW}px ${l.screenH}px`;
+  w.style.transform = `translate(${-bg.left}px, ${-((l.dockTop || 0) + bg.top)}px)`;
+}
+
+function setWall() {
+  const url = wallpaperURL(STATE.wallV);
+  $('#bg .wall').style.backgroundImage = `url("${url}")`;
+  wallImg = new Image();
+  wallImg.onload = tint;
+  wallImg.src = url;
+  placeWall();
+}
+
+function tint() {
+  const r = document.documentElement.style;
+  const l = STATE.layout || {};
+  let br = 0.5;
+  if (wallImg && wallImg.naturalWidth && l.screenH) {
+    const bg = $('#bg').getBoundingClientRect();
+    br = wallBrightness(wallImg, bg.left / l.screenW, ((l.dockTop || 0) + bg.top) / l.screenH, bg.width / l.screenW, bg.height / l.screenH);
+  }
+  if (STATE.dark || br < 0.45) {
+    r.setProperty('--dock-tint', STATE.dark ? 'rgba(30,30,34,.45)' : 'rgba(255,255,255,.16)');
+    r.setProperty('--dock-border', 'rgba(255,255,255,.22)');
+    r.setProperty('--dock-dot', 'rgba(255,255,255,.85)');
+    r.setProperty('--dock-sep', 'rgba(255,255,255,.28)');
+  } else {
+    r.setProperty('--dock-tint', 'rgba(255,255,255,.32)');
+    r.setProperty('--dock-border', 'rgba(255,255,255,.5)');
+    r.setProperty('--dock-dot', 'rgba(0,0,0,.6)');
+    r.setProperty('--dock-sep', 'rgba(0,0,0,.18)');
+  }
+}
+
+// ---------- window region (what part of the window takes clicks) ----------
+let lastRegion = '';
+function region() {
+  let rects;
+  if (autoHide && !shown) rects = [{ X: 0, Y: innerHeight - 2, W: innerWidth, H: 2, R: 0 }];
+  else if (hovered || menuOpen || dragging) rects = [];
+  else {
+    const b = $('#bg').getBoundingClientRect();
+    rects = [{ X: b.left, Y: b.top, W: b.width, H: b.height + 6, R: 18 }];
+  }
+  const k = JSON.stringify(rects);
+  if (k === lastRegion) return;
+  lastRegion = k;
+  send('region', { rects });
+}
+
+function hotZone(x, y) {
+  const b = $('#bg').getBoundingClientRect();
+  const top = b.top - (hovered && magOn ? (mag - size) + 8 : 0);
+  return x >= b.left - 4 && x <= b.right + 4 && y >= top && y <= innerHeight;
+}
+
+function setHover(h) {
+  if (h === hovered) return;
+  hovered = h;
+  dock.classList.toggle('hover', h);
+  if (!h) { mouseX = -1; $$('.it.cur').forEach(n => n.classList.remove('cur')); }
+  sizeIcons();
+  region();
+  if (autoHide) {
+    clearTimeout(hideTimer);
+    if (!h && !menuOpen) hideTimer = setTimeout(() => showDock(false), 450);
+  }
+}
+
+function showDock(s) {
+  if (s === shown) return;
+  shown = s;
+  dock.classList.toggle('hidden', autoHide && !s);
+  region();
+}
+
+document.addEventListener('mousemove', e => {
+  if (dragging) return;
+  if (autoHide && !shown) {
+    if (e.clientY >= innerHeight - 3) { showDock(true); setHover(true); }
+    return;
+  }
+  if (!hotZone(e.clientX, e.clientY)) { if (!menuOpen) setHover(false); return; }
+  setHover(true);
+  mouseX = e.clientX;
+  const cur = e.target.closest('.it');
+  $$('.it.cur').forEach(n => { if (n !== cur) n.classList.remove('cur'); });
+  if (cur) cur.classList.add('cur');
+  if (!raf) raf = requestAnimationFrame(() => { raf = 0; sizeIcons(); });
+});
+document.addEventListener('mouseleave', () => { if (!menuOpen && !dragging) setHover(false); });
+
+// ---------- clicks, menus, drag ----------
+let down = null;
+document.addEventListener('mousedown', e => {
+  const n = e.target.closest('.it');
+  if (!n) return;
+  if (e.button === 0) down = { n, x: e.clientX, y: e.clientY };
+});
+document.addEventListener('mousemove', e => {
+  if (!down || dragging) { if (dragging) moveDrag(e); return; }
+  if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 7 && !down.n.classList.contains('trash')) startDrag(down.n, e);
+});
+document.addEventListener('mouseup', e => {
+  if (dragging) { endDrag(e); down = null; return; }
+  const d = down; down = null;
+  if (!d || e.button !== 0) return;
+  const n = e.target.closest('.it');
+  if (n !== d.n) return;
+  activate(n);
+});
+document.addEventListener('contextmenu', e => {
+  e.preventDefault();
+  const n = e.target.closest('.it');
+  if (n) itemMenu(n);
+});
+
+function activate(n) {
+  const it = n._it;
+  if (it.id === 'amber:trash') { api('/api/dock/activate', { id: 'amber:trash' }); return; }
+  if (!it.running && !it.id.startsWith('amber:')) {
+    n.classList.remove('bounce'); void n.offsetWidth; n.classList.add('bounce');
+    setTimeout(() => n.classList.remove('bounce'), 1900);
+  }
+  if (it.id.startsWith('exe:') || it.id.startsWith('win:')) {
+    if (it.wins && it.wins.length) api('/api/dock/focus', { h: it.wins[0].h });
+    return;
+  }
+  api('/api/dock/activate', { id: it.id });
+}
+
+function itemMenu(n) {
+  const it = n._it;
+  const b = n.getBoundingClientRect(), bg = $('#bg').getBoundingClientRect();
+  const m = [];
+  if (it.id === 'amber:trash') {
+    m.push({ label: 'Atidaryti', action: () => api('/api/dock/activate', { id: 'amber:trash' }) });
+    m.push('-');
+    m.push({ label: 'Ištuštinti šiukšlinę', off: !trash.items, action: () => api('/api/trash/empty', {}).then(load) });
+  } else {
+    if (it.wins && it.wins.length) {
+      it.wins.slice(0, 12).forEach(w => m.push({ label: (w.min ? '◦ ' : '') + (w.title || it.name), action: () => api('/api/dock/focus', { h: w.h }) }));
+      m.push('-');
+    }
+    const appLike = !it.id.startsWith('exe:') && !it.id.startsWith('win:') && it.id !== 'amber:launchpad';
+    if (appLike && it.id !== 'amber:settings') m.push({ label: it.id === 'amber:finder' ? 'Naujas Failų langas' : 'Naujas langas', action: () => api('/api/dock/new', { id: it.id }) });
+    if (!it.id.startsWith('win:') && !it.id.startsWith('exe:')) {
+      m.push({ label: 'Laikyti doke', check: !!it.pinned, action: () => api('/api/dock/pin', { id: it.id, pin: !it.pinned, index: -1 }).then(load) });
+    }
+    if (it.exe || (!it.id.startsWith('amber:') && !it.id.includes('!'))) m.push({ label: 'Rodyti Explorer’yje', action: () => api('/api/dock/reveal', { id: it.id, path: it.exe || '' }) });
+    if (it.running) { m.push('-'); m.push({ label: it.wins && it.wins.length > 1 ? 'Uždaryti visus langus' : 'Uždaryti', action: () => api('/api/dock/close', { id: it.id }) }); }
+  }
+  menuOpen = true;
+  dock.classList.add('menu');
+  region();
+  showMenu(m, b.left + b.width / 2, bg.top - 10, { above: true, center: true, onClose: () => {
+    menuOpen = false; dock.classList.remove('menu');
+    setTimeout(() => { if (!menuOpen) { setHover(false); region(); } }, 30);
+  } });
+}
+
+function startDrag(n, e) {
+  const it = n._it;
+  const r = n.getBoundingClientRect();
+  const g = el('div', { class: 'ghost', style: { width: size + 'px', height: size + 'px' } }, el('img', { src: n.querySelector('img').src }));
+  document.body.append(g);
+  dragging = { n, it, g, offX: size / 2, offY: size / 2, wasPinned: !!it.pinned };
+  n.classList.add('ph');
+  dock.classList.add('drag');
+  hovered = true; region();
+  sizeIcons();
+  moveDrag(e);
+}
+
+function moveDrag(e) {
+  const d = dragging;
+  d.g.style.left = (e.clientX - d.offX) + 'px';
+  d.g.style.top = (e.clientY - d.offY) + 'px';
+  const bg = $('#bg').getBoundingClientRect();
+  d.out = e.clientY < bg.top - 70;
+  d.g.classList.toggle('out', d.out && d.wasPinned);
+  if (d.out) return;
+  // move the placeholder between pinned icons
+  const pinnedNodes = its().filter(x => x._it.pinned && !x.classList.contains('trash'));
+  let target = null;
+  for (const x of pinnedNodes) {
+    const r = x.getBoundingClientRect();
+    if (e.clientX < r.left + r.width / 2) { target = x; break; }
+  }
+  if (target === d.n) return;
+  const firstSep = dock.querySelector('.sep');
+  if (target) dock.insertBefore(d.n, target);
+  else {
+    // after the last pinned icon
+    const last = pinnedNodes.filter(x => x !== d.n).pop();
+    if (last && last.nextSibling !== d.n) dock.insertBefore(d.n, last.nextSibling);
+    else if (!last && firstSep) dock.insertBefore(d.n, dock.firstChild.nextSibling);
+  }
+}
+
+async function endDrag(e) {
+  const d = dragging;
+  dragging = null;
+  d.g.remove();
+  d.n.classList.remove('ph');
+  dock.classList.remove('drag');
+  if (d.out) {
+    if (d.wasPinned && d.it.id !== 'amber:finder') {
+      document.body.append(el('div', { class: 'poof', style: { left: (e.clientX - 30) + 'px', top: (e.clientY - 30) + 'px' } }));
+      setTimeout(() => $$('.poof').forEach(p => p.remove()), 400);
+      await api('/api/dock/pin', { id: d.it.id, pin: false });
+    }
+    load();
+    return;
+  }
+  // new pinned order = icons left of the first separator (plus the dragged one)
+  const order = [];
+  for (const n of dock.children) {
+    if (!n.classList.contains('it') || n.classList.contains('trash')) continue;
+    if (n._it.pinned || n === d.n) {
+      const i = [...dock.children].indexOf(n);
+      order.push({ id: n._it.id, i });
+    }
+  }
+  const ids = order.sort((a, b) => a.i - b.i).map(o => o.id).filter(id => !id.startsWith('exe:') && !id.startsWith('win:'));
+  await api('/api/dock/reorder', { ids });
+  lastSig = '';
+  load();
+  setHover(false);
+}
+
+// ---------- start ----------
+on('windows', load);
+on('apps', load);
+on('trash', load);
+on('config', c => { cfg(); lastSig = ''; load(); });
+on('layout', () => { setWall(); region(); });
+on('theme', tint);
+on('launchpad', () => load());
+document.addEventListener('wallpaper', setWall);
+window.addEventListener('resize', () => { sizeIcons(); region(); });
+
+(async function init() {
+  await loadState();
+  cfg();
+  shown = !autoHide;
+  dock.classList.toggle('hidden', autoHide && !shown);
+  await load();
+  setWall();
+  setTimeout(region, 50);
+  setInterval(() => { load(); }, 6000);
+  // keep the region right after the layout settles
+  new ResizeObserver(() => { placeWall(); if (!hovered) region(); }).observe($('#bg'));
+})();
+</script>
+</body>
+</html>

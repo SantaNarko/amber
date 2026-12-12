@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="lt">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  html, body { height: 100%; }
+  body { background: var(--sp-bg); border-radius: 12px; overflow: hidden; }
+  :root { --sp-bg: rgba(250, 250, 252, .97); }
+  :root.dark { --sp-bg: rgba(36, 36, 40, .97); }
+  :root.blur { --sp-bg: rgba(250, 250, 252, .62); }
+  :root.blur.dark { --sp-bg: rgba(30, 30, 34, .55); }
+  #top { height: 64px; display: flex; align-items: center; gap: 12px; padding: 0 18px; }
+  #top svg { width: 24px; height: 24px; color: var(--fg2); stroke-width: 1.9; }
+  #q { flex: 1; border: none; outline: none; background: transparent; font-size: 23px; font-family: var(--font-display); font-weight: 300; }
+  #q::placeholder { color: var(--fg3); }
+  #res { border-top: .5px solid var(--line2); max-height: 420px; overflow-y: auto; padding: 4px 8px 8px; display: none; }
+  body.has #res { display: block; }
+  .sec { font-size: 11.5px; font-weight: 600; color: var(--fg3); padding: 9px 10px 3px; }
+  .r { display: flex; align-items: center; gap: 11px; height: 40px; padding: 0 10px; border-radius: 8px; }
+  .r img, .r .g { width: 28px; height: 28px; flex: none; object-fit: contain; }
+  .r img.th { border-radius: 4px; object-fit: cover; }
+  .r .g { display: grid; place-items: center; border-radius: 7px; background: var(--field); color: var(--fg2); }
+  .r .g svg { width: 17px; height: 17px; }
+  .r .tx { flex: 1; overflow: hidden; line-height: 1.25; }
+  .r .tx b { display: block; font-weight: 500; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .r .tx span { display: block; font-size: 11.5px; color: var(--fg2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .r .hint { font-size: 11px; color: var(--fg3); display: none; }
+  .r.sel { background: var(--accent); color: var(--accent-fg); }
+  .r.sel .tx span, .r.sel .hint { color: inherit; opacity: .8; }
+  .r.sel .hint { display: block; }
+  .r.sel .g { background: rgba(255,255,255,.22); color: inherit; }
+  .r.calc b { font-size: 22px; font-weight: 400; font-family: var(--font-display); }
+  .r.calc { height: 52px; }
+</style>
+</head>
+<body>
+<div id="top"><span id="mag"></span><input id="q" placeholder="Paieška" spellcheck="false" autocomplete="off"></div>
+<div id="res"></div>
+<script src="i18n.js"></script>
+<script src="common.js"></script>
+<script>
+'use strict';
+$('#mag').innerHTML = ico('search');
+let results = [], sel = 0, seq = 0, timer = null;
+
+const SECTIONS = { calc: 'Skaičiuotuvas', app: 'Programos', setting: 'Nustatymai', cmd: 'Veiksmai', folder: 'Aplankai', file: 'Failai', web: 'Internete' };
+
+function size() {
+  const h = document.body.classList.contains('has') ? 64 + Math.min(420, $('#res').scrollHeight) + 1 : 64;
+  send('panelSize', { h });
+}
+
+async function search() {
+  const q = $('#q').value;
+  const my = ++seq;
+  if (!q.trim()) { results = []; render(); return; }
+  try {
+    const r = await api('/api/search?q=' + encodeURIComponent(q));
+    if (my !== seq) return;
+    results = r || [];
+    sel = 0;
+    render();
+  } catch (e) { }
+}
+
+function render() {
+  const box = $('#res');
+  box.innerHTML = '';
+  document.body.classList.toggle('has', results.length > 0);
+  // the best hit first, then the rest grouped by kind
+  const order = ['calc', 'app', 'setting', 'cmd', 'folder', 'file', 'web'];
+  const groups = {};
+  results.forEach((r, i) => { r._i = i; (groups[r.type] = groups[r.type] || []).push(r); });
+  const flat = [];
+  const top = results.find(r => r.type !== 'web');
+  if (top && top.type !== 'calc') { box.append(el('div', { class: 'sec' }, 'Geriausias atitikmuo')); box.append(rowEl(top, flat.length)); flat.push(top); }
+  for (const t of order) {
+    const g = (groups[t] || []).filter(r => r !== top);
+    if (!g.length) continue;
+    box.append(el('div', { class: 'sec' }, SECTIONS[t]));
+    g.forEach(r => { box.append(rowEl(r, flat.length)); flat.push(r); });
+  }
+  results = flat;
+  if (sel >= results.length) sel = 0;
+  mark();
+  requestAnimationFrame(size);
+}
+
+function rowEl(r, i) {
+  let pic;
+  if (r.type === 'file' && r.thumb) pic = el('img', { class: 'th', src: apiURL('/api/thumb?s=64&path=' + encodeURIComponent(r.path)), onerror: function () { this.className = ''; this.src = apiURL(r.icon); } });
+  else if (r.icon) pic = el('img', { src: apiURL(r.icon), onerror: function () { this.src = apiURL('/ui/icons/app.svg'); } });
+  else pic = el('span', { class: 'g', html: ico(r.glyph || 'info') });
+  const hint = { app: 'Atidaryti', file: 'Atidaryti', folder: 'Rodyti', setting: 'Atidaryti', cmd: 'Vykdyti', web: 'Ieškoti', calc: 'Kopijuoti' }[r.type];
+  const n = el('div', { class: 'r ' + r.type, 'data-i': i }, pic, el('div', { class: 'tx' }, el('b', null, r.title), r.sub ? el('span', null, r.sub) : null), el('span', { class: 'hint' }, hint + ' ↵'));
+  n.addEventListener('mousemove', () => { if (sel !== i) { sel = i; mark(); } });
+  n.addEventListener('click', () => run(results[i]));
+  return n;
+}
+
+function mark() {
+  $$('.r').forEach(n => n.classList.toggle('sel', +n.dataset.i === sel));
+  const s = $('.r.sel');
+  if (s) s.scrollIntoView({ block: 'nearest' });
+}
+
+async function run(r, reveal) {
+  if (!r) return;
+  if (r.type === 'calc') {
+    const num = r.title.split(' ')[0];
+    try { await navigator.clipboard.writeText(LANG === 'en' ? num : num.replace(',', '.')); } catch (e) { }
+    toast('Nukopijuota: ' + r.title, 900);
+    setTimeout(hide, 500);
+    return;
+  }
+  if (reveal && (r.type === 'file' || r.type === 'folder')) { api('/api/search/run', { what: 'reveal', path: r.path }); return; }
+  api('/api/search/run', { what: r.type, id: r.id || '', path: r.path || '', q: $('#q').value });
+}
+
+function hide() { send('hide'); }
+
+$('#q').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(search, 55); });
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') { if ($('#q').value) { $('#q').value = ''; search(); } else hide(); e.preventDefault(); return; }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (!results.length) return;
+    sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + results.length) % results.length;
+    mark();
+  }
+  if (e.key === 'Enter') { e.preventDefault(); run(results[sel], e.ctrlKey); }
+});
+
+window.amberOpen = () => {
+  $('#q').focus();
+  $('#q').select();
+  if ($('#q').value) search();
+  size();
+};
+
+(async function init() {
+  await loadState();
+  window.amberOpen();
+})();
+</script>
+</body>
+</html>

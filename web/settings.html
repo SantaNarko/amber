@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="lt" class="opaque">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  html, body { height: 100%; }
+  body { background: var(--bg-win); }
+  :root.blur body { background: transparent; }
+  #win { display: flex; height: 100%; }
+  #side { width: 232px; flex: none; display: flex; flex-direction: column; background: var(--sidebar-solid); border-right: .5px solid var(--line); }
+  :root.blur #side { background: transparent; }
+  .side-top { height: 50px; flex: none; display: flex; align-items: center; padding: 0 16px; }
+  #find { margin: 0 12px 8px; height: 28px; padding-left: 28px; background-repeat: no-repeat; background-position: 8px center; background-size: 14px; }
+  #nav { flex: 1; overflow-y: auto; padding: 0 10px 14px; }
+  .me { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 8px; margin-bottom: 8px; }
+  .me .av { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-size: 17px; font-weight: 600; color: #fff; background: linear-gradient(135deg, #ffb54a, #e8730c); }
+  .me b { display: block; font-size: 13px; }
+  .me span { font-size: 11px; color: var(--fg2); }
+  .me:hover, .me.on { background: var(--hover); }
+  .ni { display: flex; align-items: center; gap: 9px; height: 30px; padding: 0 8px; border-radius: 7px; }
+  .ni .bx { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; color: #fff; flex: none; }
+  .ni .bx svg { width: 14px; height: 14px; stroke-width: 2; }
+  .ni:hover { background: var(--hover); }
+  .ni.on { background: var(--accent); color: var(--accent-fg); }
+  .ngap { height: 10px; }
+  main { flex: 1; display: flex; flex-direction: column; min-width: 0; background: var(--bg-win); }
+  #mh { height: 50px; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 16px 0 12px; }
+  #mh h1 { margin: 0 6px; font-size: 15px; font-weight: 700; }
+  .tbtn { width: 28px; height: 28px; border: none; background: none; border-radius: 6px; display: grid; place-items: center; color: var(--fg2); }
+  .tbtn:hover:not(:disabled) { background: var(--hover); }
+  .tbtn:disabled { opacity: .3; }
+  #pane { flex: 1; overflow-y: auto; padding: 4px 26px 30px; }
+  .grp { margin: 0 0 18px; }
+  .grp > h3 { margin: 0 0 6px 4px; font-size: 12.5px; font-weight: 600; }
+  .grp > p.d { margin: -2px 4px 8px; color: var(--fg2); font-size: 12px; line-height: 1.45; }
+  .box { background: var(--card); border-radius: 10px; box-shadow: 0 0 0 .5px var(--line2); overflow: hidden; }
+  :root.dark .box { box-shadow: 0 0 0 .5px var(--line); }
+  .r { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 7px 14px; }
+  .r + .r { border-top: .5px solid var(--line); }
+  .r .l { flex: 1; min-width: 0; }
+  .r .l b { display: block; font-weight: 400; }
+  .r .l span { display: block; font-size: 11.5px; color: var(--fg2); margin-top: 1px; line-height: 1.35; }
+  .r .v { color: var(--fg2); text-align: right; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: text; }
+  .r .sl { width: 230px; display: flex; align-items: center; gap: 8px; color: var(--fg2); font-size: 11px; }
+  .r .ico { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: #fff; flex: none; }
+  .r .ico svg { width: 17px; height: 17px; stroke-width: 2; }
+  .r.click:hover { background: var(--hover); }
+  select.field { padding-right: 26px; min-width: 150px; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 7px center; background-size: 13px; }
+  .themes { display: flex; gap: 18px; padding: 14px; }
+  .th { display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 12px; }
+  .th .pv { width: 112px; height: 72px; border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 .5px var(--line2), 0 2px 6px rgba(0,0,0,.12); position: relative; }
+  .th.on .pv { box-shadow: 0 0 0 3px var(--accent); }
+  .th .pv i { position: absolute; display: block; }
+  .dots { display: flex; gap: 10px; }
+  .dots b { width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 .5px rgba(0,0,0,.2); }
+  .dots b.on { box-shadow: 0 0 0 2px var(--bg-win), 0 0 0 4px currentColor; }
+  .walls { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 12px; padding: 14px; }
+  .wp { aspect-ratio: 16/10; border-radius: 8px; background-size: cover; background-position: center; box-shadow: 0 0 0 .5px var(--line2); position: relative; overflow: hidden; }
+  .wp.on { box-shadow: 0 0 0 3px var(--accent); }
+  .wp span { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 8px 5px; font-size: 11px; color: #fff; background: linear-gradient(transparent, rgba(0,0,0,.5)); }
+  .wp:hover { filter: brightness(1.05); }
+  .cur { display: flex; gap: 18px; align-items: center; padding: 14px; }
+  .cur .wp { width: 200px; flex: none; }
+  .apps { max-height: 320px; overflow-y: auto; }
+  .ap { display: flex; align-items: center; gap: 10px; padding: 5px 14px; }
+  .ap + .ap { border-top: .5px solid var(--line); }
+  .ap img { width: 28px; height: 28px; object-fit: contain; }
+  .ap span { flex: 1; }
+  .ap .tbtn { color: var(--fg3); }
+  .ap .tbtn:hover { color: #e5484d; }
+  .hero { text-align: center; padding: 18px 10px 6px; }
+  .hero svg.lg { width: 84px; height: 84px; }
+  .hero h2 { margin: 8px 0 2px; font-size: 22px; font-family: var(--font-display); font-weight: 700; }
+  .hero p { margin: 0; color: var(--fg2); }
+  .tips { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 18px 0; }
+  .tip { padding: 14px; border-radius: 12px; background: var(--card); box-shadow: 0 0 0 .5px var(--line2); }
+  .tip b { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+  .tip b svg { width: 18px; height: 18px; color: var(--accent); }
+  .tip p { margin: 0; font-size: 12px; color: var(--fg2); line-height: 1.5; }
+  kbd { font-family: inherit; font-size: 11px; padding: 1px 5px; border-radius: 4px; background: var(--field); box-shadow: inset 0 -1px 0 var(--line2); }
+  .bar { height: 10px; border-radius: 5px; background: var(--field); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--accent); border-radius: 5px; }
+  .ring { width: 110px; height: 110px; }
+  .net-r .ico { background: var(--field); color: var(--fg); }
+  .wgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+  .wl { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--card); box-shadow: 0 0 0 .5px var(--line2); }
+  .wl:hover { background: var(--hover); }
+  .wl svg { width: 18px; height: 18px; color: var(--accent); }
+  .note { padding: 9px 12px; border-radius: 8px; background: color-mix(in srgb, #ffb020 18%, transparent); font-size: 12px; margin-bottom: 12px; }
+  .empty { padding: 30px; text-align: center; color: var(--fg3); }
+  .places { display: flex; flex-direction: column; }
+  .places .pl { display: flex; gap: 10px; align-items: baseline; padding: 9px 14px; cursor: default; border-top: 1px solid var(--line, rgba(128,128,128,.15)); }
+  .places .pl:hover { background: var(--accent); color: #fff; }
+  .places .pl span { color: var(--fg2); font-size: 12px; }
+  .places .pl:hover span { color: rgba(255,255,255,.85); }
+  .places .pl.none { color: var(--fg2); }
+</style>
+</head>
+<body>
+<div id="win">
+  <aside id="side">
+    <div class="side-top" id="sidetop"></div>
+    <input id="find" class="field" placeholder="Ieškoti" spellcheck="false">
+    <div id="nav"></div>
+  </aside>
+  <main>
+    <header id="mh"><button class="tbtn" id="bk"></button><button class="tbtn" id="fw"></button><h1 id="ttl"></h1></header>
+    <div id="pane"></div>
+  </main>
+</div>
+<script src="i18n.js"></script>
+<script src="common.js"></script>
+<script>
+'use strict';
+const C = () => STATE.config;
+let cur = '', hist = [], hi = -1;
+
+const PANES = [
+  { id: 'wifi', t: 'Wi‑Fi', i: 'wifi', c: '#0a84ff' },
+  { id: 'bluetooth', t: 'Bluetooth', i: 'bluetooth', c: '#0a84ff' },
+  { gap: 1 },
+  { id: 'sound', t: 'Garsas', i: 'sound', c: '#ff375f' },
+  { id: 'display', t: 'Ekranas', i: 'display', c: '#0a84ff' },
+  { id: 'battery', t: 'Baterija', i: 'battery', c: '#30b94d' },
+  { gap: 1 },
+  { id: 'appearance', t: 'Išvaizda', i: 'appearance', c: '#1d1d1f' },
+  { id: 'dock', t: 'Darbalaukis ir dokas', i: 'dock', c: '#3a3a3c' },
+  { id: 'wallpaper', t: 'Ekrano užsklanda', i: 'wallpaper', c: '#32ade6' },
+  { id: 'menubar', t: 'Meniu juosta', i: 'menubar', c: '#636366' },
+  { gap: 1 },
+  { id: 'keyboard', t: 'Klaviatūra ir paieška', i: 'keyboard', c: '#8e8e93' },
+  { id: 'general', t: 'Bendrieji', i: 'gear', c: '#8e8e93' },
+  { id: 'about', t: 'Apie šį kompiuterį', i: 'about', c: '#8e8e93' },
+  { id: 'windows', t: 'Windows nustatymai', i: 'apps', c: '#0078d4' },
+];
+
+$('#sidetop').append(lights());
+makeDrag($('#sidetop')); makeDrag($('#mh'));
+setupAppWindow();
+$('#bk').innerHTML = ico('left'); $('#fw').innerHTML = ico('right');
+$('#bk').onclick = () => { if (hi > 0) { hi--; show(hist[hi], true); } };
+$('#fw').onclick = () => { if (hi < hist.length - 1) { hi++; show(hist[hi], true); } };
+$('#find').style.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#888" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20 20"/></svg>')}")`;
+$('#find').addEventListener('input', drawNav);
+
+const KEYWORDS = {
+  wifi: 'tinklas internetas wlan', bluetooth: 'ausinės pelė', sound: 'garsumas garsiakalbiai mikrofonas', display: 'šviesumas ryškumas raiška naktinė',
+  battery: 'energija maitinimas taupymas', appearance: 'tema tamsi šviesi spalva akcentas permatomumas', dock: 'užduočių juosta taskbar didinimas prisegtos programos',
+  wallpaper: 'fonas paveikslėlis', menubar: 'laikrodis data sekundės kalba', keyboard: 'spartieji klavišai alt tarpas internetas google',
+  general: 'paleisti islet dynamic island išeiti', about: 'procesorius atmintis ram windows versija', windows: 'naujinimas programos spausdintuvas',
+};
+function fold(s) { return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+
+function drawNav() {
+  const N = $('#nav');
+  N.innerHTML = '';
+  const q = fold($('#find').value.trim());
+  const me = el('div', { class: 'me' + (cur === 'welcome' ? ' on' : '') },
+    el('div', { class: 'av' }, (STATE.user || 'A')[0].toUpperCase()),
+    el('div', null, el('b', null, STATE.user || 'Vartotojas'), el('span', null, 'Amber apvalkalas')));
+  me.onclick = () => go('welcome');
+  if (!q) N.append(me);
+  for (const p of PANES) {
+    if (p.gap) { if (!q) N.append(el('div', { class: 'ngap' })); continue; }
+    if (q && !fold(p.t + ' ' + (KEYWORDS[p.id] || '')).includes(q)) continue;
+    const n = el('div', { class: 'ni' + (cur === p.id ? ' on' : '') }, el('span', { class: 'bx', style: { background: p.c }, html: ico(p.i) }), el('span', null, p.t));
+    n.onclick = () => go(p.id);
+    N.append(n);
+  }
+}
+
+function go(id) {
+  hist = hist.slice(0, hi + 1); hist.push(id); hi = hist.length - 1;
+  show(id);
+}
+window.amberGo = go;
+
+function show(id) {
+  cur = id;
+  const p = PANES.find(x => x.id === id);
+  $('#ttl').textContent = p ? p.t : 'Sveiki';
+  send('title', { text: (p ? p.t : 'Sveiki') + ' — Nustatymai' });
+  $('#bk').disabled = hi <= 0; $('#fw').disabled = hi >= hist.length - 1;
+  drawNav();
+  const P = $('#pane');
+  P.innerHTML = '';
+  P.scrollTop = 0;
+  (RENDER[id] || RENDER.welcome)(P);
+}
+
+// ---------- building blocks ----------
+function grp(title, desc, ...rows) {
+  return el('div', { class: 'grp' }, title ? el('h3', null, title) : null, desc ? el('p', { class: 'd' }, desc) : null, el('div', { class: 'box' }, ...rows));
+}
+function row(label, sub, ctrl, opts) {
+  opts = opts || {};
+  const r = el('div', { class: 'r' + (opts.click ? ' click' : '') }, opts.icon || null, el('div', { class: 'l' }, el('b', null, label), sub ? el('span', null, sub) : null), ctrl || null);
+  if (opts.click) r.onclick = opts.click;
+  return r;
+}
+function toggle(key, on, after) {
+  const inp = el('input', { type: 'checkbox' });
+  inp.checked = on !== undefined ? on : !!C()[key];
+  inp.onchange = async () => {
+    if (key) { const patch = {}; patch[key] = inp.checked; STATE.config = await api('/api/config', patch); }
+    after && after(inp.checked);
+  };
+  return el('label', { class: 'switch' }, inp, el('span'));
+}
+function sel(key, options, after) {
+  const s = el('select', { class: 'field' });
+  for (const [v, l] of options) { const o = el('option', { value: v }, l); if (String(C()[key]) === String(v)) o.selected = true; s.append(o); }
+  s.onchange = async () => { const patch = {}; patch[key] = s.value; STATE.config = await api('/api/config', patch); after && after(s.value); };
+  return s;
+}
+function slide(value, min, max, oninput, left, right) {
+  const s = el('input', { type: 'range', class: 'slider', min, max, value });
+  const upd = () => s.style.setProperty('--p', ((s.value - min) / (max - min) * 100) + '%');
+  upd();
+  let t = null, last = 0;
+  s.addEventListener('input', () => {
+    upd(); clearTimeout(t);
+    if (Date.now() - last > 80) { last = Date.now(); oninput(+s.value); } else t = setTimeout(() => oninput(+s.value), 90);
+  });
+  return el('div', { class: 'sl' }, left ? el('span', null, left) : null, s, right ? el('span', null, right) : null);
+}
+function link(label, path) { return el('button', { class: 'btn', onclick: () => api('/api/open', { path }) }, label); }
+function rowIco(name, color) { return el('span', { class: 'ico', style: { background: color }, html: ico(name) }); }
+function logo(s) {
+  return `<svg class="lg" viewBox="0 0 24 24" width="${s}" height="${s}"><defs><linearGradient id="lg2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd27a"/><stop offset=".55" stop-color="#f29a1c"/><stop offset="1" stop-color="#c25f00"/></linearGradient></defs><path d="M12 2.6c3.9 3.7 6.6 7.4 6.6 11.1a6.6 6.6 0 0 1-13.2 0C5.4 10 8.1 6.3 12 2.6z" fill="url(#lg2)"/><path d="M9.3 14.2c.2 1.5 1.2 2.6 2.7 2.9" stroke="rgba(255,255,255,.75)" stroke-width="1.2" fill="none" stroke-linecap="round"/></svg>`;
+}
+
+const RENDER = {};
+
+RENDER.welcome = P => {
+  const k = (C().searchKey || 'alt+space').split('+').map(x => ({ alt: 'Alt', ctrl: 'Ctrl', space: 'Tarpas', shift: 'Shift' }[x] || x.toUpperCase()));
+  P.append(el('div', { class: 'hero', html: logo(84) }, el('h2', null, 'Sveiki atvykę į Amber'), el('p', null, 'Jūsų Windows dabar atrodo ir veikia kaip Mac, bet tai tik jūsų Amber. 🙂')));
+  const tip = (icon, t, html) => el('div', { class: 'tip' }, el('b', { html: ico(icon) + ' ' + esc(t) }), el('p', { html }));
+  P.append(el('div', { class: 'tips' },
+    tip('search', 'Paieška', `Paspauskite <kbd>${k.join('</kbd> + <kbd>')}</kbd> ir rašykite: programos, failai, nustatymai, net skaičiavimai (pvz. <i>12*7</i>).`),
+    tip('dock', 'Dokas', 'Spustelėkite programą, kad atidarytumėte. Tempkite piktogramas, kad pakeistumėte tvarką, arba ištempkite aukštyn, kad pašalintumėte.'),
+    tip('apps', 'Programos', 'Doke esanti „Programos“ piktograma parodo visas kompiuterio programas, kaip Launchpad.'),
+    tip('folder', 'Failai', 'Mūsų failų naršyklė: <kbd>Tarpas</kbd> – greita peržiūra, <kbd>F2</kbd> – pervadinti, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd> – naujas aplankas.'),
+    tip('cc', 'Valdymo centras', 'Viršutinės juostos dešinėje: Wi‑Fi, garsas, šviesumas, tamsus režimas ir kalendorius.'),
+    tip('taskbar', 'Windows užduočių juosta', 'Paslėpta. Mygtukas meniu juostoje ją laikinai parodo (pvz. sistemos dėklui). Išeiti iš Amber galite per <b>gintaro lašo</b> meniu.')));
+  P.append(el('div', { style: { display: 'flex', gap: '10px', justifyContent: 'center' } },
+    el('button', { class: 'btn', onclick: () => go('wallpaper') }, 'Pasirinkti ekrano užsklandą'),
+    el('button', { class: 'btn', onclick: () => go('appearance') }, 'Išvaizda'),
+    el('button', { class: 'btn primary', onclick: () => send('close') }, 'Pradėti')));
+};
+
+RENDER.appearance = P => {
+  const th = (id, label, a, b) => {
+    const n = el('div', { class: 'th' + (C().theme === id ? ' on' : '') },
+      el('div', { class: 'pv', style: { background: a } },
+        el('i', { style: { left: 0, right: 0, top: 0, height: '9px', background: b, opacity: .9 } }),
+        el('i', { style: { left: '14px', top: '18px', width: '60px', height: '40px', borderRadius: '5px', background: b, boxShadow: '0 2px 6px rgba(0,0,0,.25)' } }),
+        el('i', { style: { left: '30px', right: '30px', bottom: '4px', height: '9px', borderRadius: '4px', background: b, opacity: .9 } })),
+      el('span', null, label));
+    n.onclick = async () => {
+      STATE.config = await api('/api/config', { theme: id });
+      if (id !== 'auto') api('/api/theme', { dark: id === 'dark' });
+      show('appearance');
+    };
+    return n;
+  };
+  P.append(grp('Išvaizda', 'Tema taikoma Amber ir, pasirinkus šviesią ar tamsią, visam Windows.',
+    el('div', { class: 'themes' },
+      th('auto', 'Automatinė', 'linear-gradient(90deg,#d6dbe6 50%,#2b2d35 50%)', 'linear-gradient(90deg,#fff 50%,#3a3c44 50%)'),
+      th('light', 'Šviesi', '#d6dbe6', '#fff'),
+      th('dark', 'Tamsi', '#2b2d35', '#3a3c44'))));
+  const colors = [['#e8930c', 'Gintaras'], ['#0a84ff', 'Mėlyna'], ['#bf5af2', 'Violetinė'], ['#ff375f', 'Rožinė'], ['#ff453a', 'Raudona'], ['#30d158', 'Žalia'], ['#8e8e93', 'Grafitas']];
+  const dots = el('div', { class: 'dots' });
+  colors.forEach(([c, n]) => {
+    const b = el('b', { title: n, class: C().accent === c ? 'on' : '', style: { background: c, color: c } });
+    b.onclick = async () => { STATE.config = await api('/api/config', { accent: c }); applyTheme(); show('appearance'); };
+    dots.append(b);
+  });
+  P.append(grp(null, null,
+    row('Akcento spalva', 'Mygtukai, pažymėjimai ir jungikliai', dots),
+    row('Permatomumas', 'Meniu juosta ir dokas rodo išblukintą ekrano užsklandą', toggle('transparency'))));
+};
+
+RENDER.dock = P => {
+  const c = C();
+  P.append(grp('Dokas', null,
+    row('Dydis', null, slide(c.dockSize, 36, 80, v => api('/api/config', { dockSize: v }).then(x => STATE.config = x), 'Mažas', 'Didelis')),
+    row('Didinimas', 'Piktogramos padidėja užvedus pelę', toggle('magnify')),
+    row('Didinimo dydis', null, slide(c.magnifySize, 40, 128, v => api('/api/config', { magnifySize: Math.max(v, C().dockSize) }).then(x => STATE.config = x), 'Mažiau', 'Daugiau')),
+    row('Automatiškai slėpti ir rodyti doką', 'Dokas pasirodys, kai pelę nuvesite į ekrano apačią', toggle('dockAutoHide')),
+    row('Rodyti atidarytas, bet neprisegtas programas', null, toggle('dockRecents'))));
+  P.append(grp('Windows užduočių juosta', null,
+    row('Slėpti Windows užduočių juostą', 'Kol veikia Amber. Išjungus dokas bus rodomas virš užduočių juostos.', toggle('hideTaskbar'))));
+  // hot corners: rest the pointer in a screen corner
+  const HC = [['', '—'], ['launchpad', 'Programos'], ['spotlight', 'Paieška'], ['desktop', 'Rodyti darbalaukį'], ['taskview', 'Užduočių rodinys'], ['lock', 'Užrakinti ekraną'], ['settings', 'Nustatymai']];
+  const corner = k => {
+    const s = el('select', { class: 'field' });
+    for (const [v, l] of HC) { const o = el('option', { value: v }, l); if ((C().hotCorners || {})[k] === v) o.selected = true; s.append(o); }
+    s.onchange = async () => { const hc = Object.assign({}, C().hotCorners || {}); hc[k] = s.value; STATE.config = await api('/api/config', { hotCorners: hc }); };
+    return s;
+  };
+  P.append(grp('Aktyvūs kampai', 'Nuveskite pelę į ekrano kampą ir trumpai palaikykite – įvyks pasirinktas veiksmas.',
+    row('Viršuje kairėje', null, corner('tl')), row('Viršuje dešinėje', null, corner('tr')),
+    row('Apačioje kairėje', null, corner('bl')), row('Apačioje dešinėje', null, corner('br'))));
+  const list = el('div', { class: 'apps' });
+  const drawPins = async () => {
+    const apps = await api('/api/apps');
+    list.innerHTML = '';
+    const byId = Object.fromEntries(apps.map(a => [a.id, a]));
+    byId['amber:launchpad'] = { id: 'amber:launchpad', name: 'Programos', icon: '/api/icon?app=amber:launchpad' };
+    (C().pinned || []).forEach(id => {
+      const a = byId[id] || { id, name: id, icon: '/api/icon?app=' + encodeURIComponent(id) };
+      const rm = el('button', { class: 'tbtn', title: 'Pašalinti iš doko', html: ico('minus') });
+      rm.onclick = async () => { await api('/api/dock/pin', { id, pin: false }); STATE.config = await api('/api/state').then(s => s.config); drawPins(); };
+      list.append(el('div', { class: 'ap' }, el('img', { src: apiURL(a.icon) }), el('span', null, a.name), id === 'amber:finder' ? null : rm));
+    });
+  };
+  drawPins();
+  P.append(grp('Prisegtos programos', 'Tvarką keiskite tempdami piktogramas pačiame doke.', list,
+    row('Pridėti programą…', null, el('button', { class: 'btn', onclick: () => pickApp(drawPins) }, 'Pridėti'))));
+};
+
+async function pickApp(done) {
+  const apps = await api('/api/apps');
+  const back = el('div', { class: 'modal-back' });
+  const q = el('input', { class: 'field', placeholder: 'Ieškoti programos', style: { width: '100%', marginBottom: '10px' } });
+  const list = el('div', { class: 'apps box', style: { maxHeight: '340px', textAlign: 'left' } });
+  const draw = () => {
+    list.innerHTML = '';
+    const f = fold(q.value);
+    apps.filter(a => !f || fold(a.name).includes(f)).slice(0, 200).forEach(a => {
+      const n = el('div', { class: 'ap', style: { cursor: 'default' } }, el('img', { src: apiURL(a.icon), loading: 'lazy' }), el('span', null, a.name));
+      n.onmouseenter = () => n.style.background = 'var(--hover)';
+      n.onmouseleave = () => n.style.background = '';
+      n.onclick = async () => { await api('/api/dock/pin', { id: a.id, pin: true, index: -1 }); STATE.config = (await api('/api/state')).config; back.remove(); done && done(); };
+      list.append(n);
+    });
+  };
+  q.oninput = draw;
+  draw();
+  back.append(el('div', { class: 'modal', style: { width: '380px' } }, el('h3', null, 'Pridėti į doką'), q, list,
+    el('div', { class: 'row', style: { marginTop: '12px' } }, el('button', { class: 'btn', onclick: () => back.remove() }, 'Atšaukti'))));
+  back.addEventListener('mousedown', e => { if (e.target === back) back.remove(); });
+  document.body.append(back);
+  q.focus();
+}
+
+RENDER.menubar = P => {
+  P.append(grp('Meniu juosta', null,
+    row('Rodyti datą', null, toggle('showDate')),
+    row('Rodyti sekundes', null, toggle('showSeconds')),
+    row('Rodyti baterijos procentus', null, toggle('showBatteryPct')),
+    row('Rodyti klaviatūros kalbą', 'Spustelėjus kalba pakeičiama', toggle('showLang'))));
+  // weather
+  const found = el('div', { class: 'places' });
+  const q = el('input', { class: 'field', placeholder: 'Ieškoti miesto', value: C().weatherCity || '' });
+  let qt = null;
+  q.oninput = () => {
+    clearTimeout(qt);
+    qt = setTimeout(async () => {
+      found.innerHTML = '';
+      if (q.value.trim().length < 2) return;
+      const list = await api('/api/weather/places?q=' + encodeURIComponent(q.value.trim())).catch(() => []);
+      if (!list.length) { found.append(el('div', { class: 'pl none' }, 'Nieko nerasta')); return; }
+      for (const p of list) {
+        found.append(el('div', { class: 'pl', onclick: async () => {
+          STATE.config = await api('/api/config', { weatherCity: p.name, weatherLat: p.lat, weatherLon: p.lon, weatherOn: true });
+          q.value = p.name; found.innerHTML = ''; toast('Orai: ' + p.name, 1200);
+        } }, el('b', null, p.name), el('span', null, [p.admin, p.country].filter(Boolean).join(', '))));
+      }
+    }, 350);
+  };
+  P.append(grp('Orai', 'Temperatūra meniu juostoje šalia laikrodžio. Spustelėkite ją – pamatysite 5 dienų prognozę. Duomenys: Open-Meteo.',
+    row('Rodyti orus', null, toggle('weatherOn')),
+    row('Miestas', null, q), found));
+};
+
+RENDER.wallpaper = async P => {
+  const r = await api('/api/wallpapers');
+  const curPath = (r.current || '').toLowerCase();
+  const curBox = el('div', { class: 'cur' },
+    el('div', { class: 'wp', style: { backgroundImage: `url("${wallpaperURL(STATE.wallV)}")` } }),
+    el('div', null, el('b', null, 'Dabartinė užsklanda'), el('div', { style: { color: 'var(--fg2)', fontSize: '12px', margin: '3px 0 10px', wordBreak: 'break-all' } }, r.current || 'Vientisa spalva'),
+      el('button', { class: 'btn', onclick: async () => { const x = await api('/api/wallpaper', { what: 'pick' }); if (x.ok) setTimeout(() => show('wallpaper'), 700); } }, 'Pasirinkti nuotrauką…')));
+  P.append(grp(null, null, curBox));
+  P.append(grp(null, null, row('Užsklanda keičiasi per dieną', 'Rytą rūkas, dieną Baltija, vakare gintaras, naktį – naktis', toggle('dynamicWall', undefined, on => { if (on) { toast('Kuriama užsklanda…', 1200); setTimeout(() => show('wallpaper'), 1500); } }))));
+  const set = async body => { const x = await api('/api/wallpaper', body); if (!x.ok) toast('Nepavyko pakeisti'); setTimeout(() => show('wallpaper'), 900); };
+  const am = el('div', { class: 'walls' });
+  r.amber.forEach(w => {
+    const n = el('div', { class: 'wp' + (curPath.includes('\\amber\\wallpapers\\' + w.id) ? ' on' : ''), style: { backgroundImage: `url("${apiURL('/api/wallpreview?id=' + w.id)}")` } }, el('span', null, w.name));
+    n.onclick = () => { toast('Kuriama užsklanda…', 1200); set({ id: w.id }); };
+    am.append(n);
+  });
+  P.append(grp('Amber', 'Mūsų pačių sukurtos užsklandos.', am));
+  if (r.system && r.system.length) {
+    const sy = el('div', { class: 'walls' });
+    r.system.forEach(p => {
+      const n = el('div', { class: 'wp' + (p.toLowerCase() === curPath ? ' on' : ''), style: { backgroundImage: `url("${apiURL('/api/thumb?s=320&path=' + encodeURIComponent(p))}")` } });
+      n.onclick = () => set({ path: p });
+      sy.append(n);
+    });
+    P.append(grp('Windows', null, sy));
+  }
+};
+
+RENDER.sound = async P => {
+  const v = await api('/api/status').then(s => s.volume);
+  if (!v.has) { P.append(grp(null, null, row('Garso įrenginys nerastas', null))); return; }
+  P.append(grp('Išvestis', null,
+    row('Įrenginys', null, el('span', { class: 'v' }, v.device || '—')),
+    row('Garsumas', null, slide(Math.round(v.level * 100), 0, 100, x => api('/api/volume', { level: x / 100 }), el('span', { html: ico('volume1') }), el('span', { html: ico('volume') }))),
+    row('Nutildyti', null, toggle(null, v.muted, on => api('/api/volume', { mute: on })))));
+  P.append(grp(null, null, row('Kiti garso nustatymai', 'Įrenginių pasirinkimas, mikrofonas, garso efektai', link('Atidaryti…', 'ms-settings:sound'))));
+};
+
+RENDER.display = async P => {
+  const b = await api('/api/brightness');
+  P.append(grp('Ekranas', null,
+    b.v >= 0 ? row('Šviesumas', null, slide(b.v, 0, 100, x => api('/api/brightness', { v: x }), el('span', { html: ico('sun') }))) : row('Šviesumas', 'Šio ekrano šviesumo Windows valdyti neleidžia', null),
+    row('Naktinė šviesa', 'Šiltesnės spalvos vakare', link('Nustatyti…', 'ms-settings:nightlight')),
+    row('Raiška, mastelis ir keli ekranai', null, link('Atidaryti…', 'ms-settings:display'))));
+};
+
+RENDER.wifi = async P => {
+  const box = el('div');
+  P.append(box);
+  const draw = async () => {
+    const r = await api('/api/wifi');
+    box.innerHTML = '';
+    if (!r.has) { box.append(grp(null, null, row('Wi‑Fi adapteris nerastas', r.ethernet ? 'Naudojamas laidinis tinklas' : null))); return; }
+    box.append(grp('Wi‑Fi', null,
+      row(r.connected ? r.ssid : 'Neprisijungta', r.connected ? 'Prisijungta, signalas ' + r.signal + '%' : 'Pasirinkite tinklą žemiau', r.connected ? el('button', { class: 'btn', onclick: async () => { await api('/api/wifi/disconnect', {}); setTimeout(draw, 800); } }, 'Atsijungti') : null, { icon: rowIco('wifi', r.connected ? 'var(--accent)' : '#8e8e93') })));
+    const nets = (r.nets || []).filter(n => !n.connected);
+    if (nets.length) box.append(grp('Tinklai', null, ...nets.slice(0, 14).map(n =>
+      row(n.ssid, (n.known ? 'Žinomas tinklas' : 'Naujas tinklas') + (n.secure ? ' · apsaugotas' : ' · atviras') + ' · ' + n.signal + '%',
+        el('button', { class: 'btn', onclick: async () => { if (n.known) { await api('/api/wifi/connect', { profile: n.profile }); toast('Jungiamasi…'); setTimeout(draw, 2500); } else api('/api/wifi/connect', {}); } }, 'Prisijungti'),
+        { icon: rowIco('wifi', '#8e8e93') }))));
+    box.append(grp(null, 'Prie naujo apsaugoto tinklo jungsitės per Windows langą (reikia slaptažodžio).', row('Daugiau Wi‑Fi nustatymų', null, link('Atidaryti…', 'ms-settings:network-wifi'))));
+  };
+  draw();
+};
+
+RENDER.bluetooth = P => {
+  P.append(grp('Bluetooth', 'Ausinių, pelių ir kitų įrenginių prijungimas vyksta per Windows.',
+    row('Bluetooth įrenginiai', null, link('Atidaryti…', 'ms-settings:bluetooth'), { icon: rowIco('bluetooth', '#0a84ff') }),
+    row('Pridėti naują įrenginį', null, link('Pridėti…', 'ms-settings:connecteddevices'))));
+};
+
+RENDER.battery = async P => {
+  const b = await api('/api/status').then(s => s.battery);
+  if (!b.has) { P.append(grp(null, null, row('Šis kompiuteris neturi baterijos', 'Maitinamas iš elektros tinklo'))); return; }
+  const pct = b.pct, r = 46, c = 2 * Math.PI * r;
+  const col = pct <= 15 ? '#ff453a' : pct <= 30 ? '#ff9f0a' : '#30d158';
+  P.append(el('div', { style: { display: 'flex', alignItems: 'center', gap: '22px', padding: '6px 4px 18px' }, html:
+    `<svg class="ring" viewBox="0 0 110 110"><circle cx="55" cy="55" r="${r}" fill="none" stroke="var(--field)" stroke-width="10"/><circle cx="55" cy="55" r="${r}" fill="none" stroke="${col}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${c * pct / 100} ${c}" transform="rotate(-90 55 55)"/><text x="55" y="61" text-anchor="middle" font-size="20" font-weight="700" fill="currentColor">${pct}%</text></svg>` },
+    el('div', null, el('div', { style: { fontSize: '16px', fontWeight: 700 } }, b.charging ? 'Kraunama' : b.plugged ? 'Prijungta prie maitinimo' : 'Naudojama baterija'),
+      el('div', { style: { color: 'var(--fg2)', marginTop: '4px' } }, !b.plugged && b.mins > 0 ? 'Liko apie ' + Math.floor(b.mins / 60) + ' val. ' + (b.mins % 60) + ' min.' : ''))));
+  P.append(grp(null, null,
+    row('Energijos taupymas', b.saver ? 'Įjungtas' : 'Išjungtas', link('Nustatyti…', 'ms-settings:batterysaver')),
+    row('Maitinimas ir miegas', 'Kada išsijungia ekranas ir užmiega kompiuteris', link('Atidaryti…', 'ms-settings:powersleep'))));
+};
+
+RENDER.keyboard = P => {
+  if (STATE.hotkeyNote) P.append(el('div', { class: 'note' }, '⚠ ' + STATE.hotkeyNote + '. Pasirinkite kitą.'));
+  P.append(grp('Paieška', null,
+    row('Paieškos spartusis klavišas', null, sel('searchKey', [['alt+space', 'Alt + Tarpas'], ['ctrl+space', 'Ctrl + Tarpas'], ['alt+s', 'Alt + S'], ['ctrl+alt+space', 'Ctrl + Alt + Tarpas']], async () => { STATE.hotkeyNote = (await api('/api/state')).hotkeyNote; show('keyboard'); })),
+    row('Programų (Launchpad) klavišas', null, sel('launchKey', [['', 'Nėra'], ['alt+a', 'Alt + A'], ['f4', 'F4'], ['ctrl+alt+a', 'Ctrl + Alt + A']])),
+    row('Interneto paieška', null, sel('searchWeb', [['google', 'Google'], ['bing', 'Bing'], ['duckduckgo', 'DuckDuckGo']]))));
+  P.append(grp('Klaviatūra', null,
+    row('Kalbos ir klaviatūros išdėstymai', null, link('Atidaryti…', 'ms-settings:regionlanguage')),
+    row('Programų sąrašas', 'Jei nauja programa nerodoma Programose ar Paieškoje', el('button', { class: 'btn', onclick: () => { api('/api/apps/refresh', {}); toast('Atnaujinama…'); } }, 'Atnaujinti'))));
+};
+
+RENDER.general = P => {
+  P.append(grp('Kalba', null,
+    row('Amber kalba', null, sel('language', [['auto', 'Pagal Windows'], ['en', 'English'], ['lt', 'Lietuvių']]))));
+  P.append(grp('Paleidimas', null,
+    row('Paleisti Amber kartu su Windows', null, toggle('autostart'))));
+  P.append(grp('Islet (Dynamic Island)', 'Amber meniu juostos viduryje yra vietos jūsų Islet salelei. Amber ieško Islet.exe šalia Amber.exe, Atsisiuntimuose, Darbalaukyje ir Dokumentuose.',
+    row('Paleisti Islet kartu su Amber', C().isletPath ? C().isletPath : 'Islet.exe dar nerastas', toggle('isletStart')),
+    row('Paleisti Islet dabar', null, el('button', { class: 'btn', onclick: async () => { const r = await api('/api/islet', {}); toast(r.ok ? 'Islet paleistas' : 'Islet.exe nerastas. Įdėkite jį šalia Amber.exe'); STATE.config = (await api('/api/state')).config; } }, 'Paleisti'))));
+  P.append(grp('Amber', null,
+    row('Pasisveikinimo langas', null, el('button', { class: 'btn', onclick: () => go('welcome') }, 'Rodyti')),
+    row('Išeiti iš Amber', 'Windows užduočių juosta vėl bus parodyta', el('button', { class: 'btn danger', onclick: async () => { if (await confirmBox({ title: 'Išeiti iš Amber?', ok: 'Išeiti', icon: logo(56) })) api('/api/quit', {}); } }, 'Išeiti'))));
+};
+
+RENDER.about = async P => {
+  P.append(el('div', { class: 'hero', html: logo(72) }, el('h2', null, 'Amber'), el('p', null, 'Mac stiliaus apvalkalas Windows · versija 1.1')));
+  const box = el('div', { class: 'empty' }, 'Renkama informacija…');
+  P.append(box);
+  const s = await api('/api/sysinfo');
+  box.remove();
+  const up = s.uptimeMin >= 1440 ? Math.floor(s.uptimeMin / 1440) + ' d. ' + Math.floor(s.uptimeMin % 1440 / 60) + ' val.' : Math.floor(s.uptimeMin / 60) + ' val. ' + s.uptimeMin % 60 + ' min.';
+  const used = s.diskSizeGB ? (s.diskSizeGB - s.diskFreeGB) / s.diskSizeGB * 100 : 0;
+  P.append(grp(null, null,
+    row('Kompiuteris', null, el('span', { class: 'v' }, s.model || s.computer)),
+    row('Pavadinimas', null, el('span', { class: 'v' }, s.computer)),
+    row('Procesorius', null, el('span', { class: 'v' }, s.cpu)),
+    row('Atmintis (RAM)', s.ramUsed + '% naudojama', el('span', { class: 'v' }, String(s.ramGB).replace('.', ',') + ' GB')),
+    row('Vaizdo plokštė', null, el('span', { class: 'v' }, s.gpu || '—')),
+    row('Sistema', null, el('span', { class: 'v' }, (s.os || 'Windows') + ' ' + (s.version || '') + ' (' + s.build + ')')),
+    row('Veikia be perkrovimo', null, el('span', { class: 'v' }, up))));
+  P.append(grp('Saugykla', null, el('div', { style: { padding: '14px' } },
+    el('div', { style: { display: 'flex', justifyContent: 'space-between', marginBottom: '8px' } }, el('b', null, 'Diskas C:'), el('span', { style: { color: 'var(--fg2)' } }, String(s.diskFreeGB).replace('.', ',') + ' GB laisva iš ' + Math.round(s.diskSizeGB) + ' GB')),
+    el('div', { class: 'bar' }, el('i', { style: { width: used + '%' } })))));
+  P.append(el('div', { style: { display: 'flex', gap: '10px' } }, link('Sistemos informacija', 'msinfo32.exe'), link('Windows informacija…', 'ms-settings:about')));
+};
+
+RENDER.windows = P => {
+  const L = [['update', 'Windows naujinimas', 'ms-settings:windowsupdate'], ['apps', 'Programos', 'ms-settings:appsfeatures'], ['user', 'Paskyros', 'ms-settings:yourinfo'],
+    ['printer', 'Spausdintuvai', 'ms-settings:printers'], ['mouse', 'Pelė ir planšetė', 'ms-settings:mousetouchpad'], ['clock', 'Data ir laikas', 'ms-settings:dateandtime'],
+    ['language', 'Kalba ir regionas', 'ms-settings:regionlanguage'], ['bell', 'Pranešimai', 'ms-settings:notifications'], ['lock', 'Privatumas ir sauga', 'ms-settings:privacy'],
+    ['disk', 'Saugykla', 'ms-settings:storagesense'], ['control', 'Valdymo skydas', 'control.exe'], ['activity', 'Užduočių tvarkytuvė', 'taskmgr.exe']];
+  const g = el('div', { class: 'wgrid' });
+  L.forEach(([i, t, p]) => { const n = el('div', { class: 'wl', html: ico(i) }, t); n.onclick = () => api('/api/open', { path: p }); g.append(n); });
+  P.append(el('p', { style: { color: 'var(--fg2)', margin: '0 0 12px' } }, 'Šie nustatymai atsidaro Windows nustatymų programoje.'), g);
+};
+
+(async function init() {
+  await loadState();
+  drawNav();
+  go(STATE.arg || 'appearance');
+})();
+</script>
+</body>
+</html>

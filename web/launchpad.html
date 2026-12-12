@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="lt">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  html, body { background: transparent; height: 100%; color: #fff; }
+  #back { position: fixed; inset: 0; background-size: cover; background-position: center; transform: scale(1.06); transition: transform .3s ease, opacity .25s; opacity: 0; }
+  #shade { position: fixed; inset: 0; background: rgba(0,0,0,.28); }
+  .notransp #back { display: none; }
+  .notransp #shade { background: rgba(20,20,24,.94); }
+  body.open #back { transform: scale(1); opacity: 1; }
+  #wrap { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; opacity: 0; transform: scale(1.08); transition: opacity .22s ease, transform .3s cubic-bezier(.2,.8,.2,1); }
+  body.open #wrap { opacity: 1; transform: none; }
+  #q {
+    margin-top: 5vh; width: 260px; height: 30px; border-radius: 9px; border: none; outline: none; padding: 0 12px 0 32px;
+    background: rgba(255,255,255,.18) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='M15.5 15.5 20 20'/%3E%3C/svg%3E") no-repeat 10px center / 15px;
+    color: #fff; box-shadow: inset 0 0 0 .5px rgba(255,255,255,.35); text-align: left;
+  }
+  #q::placeholder { color: rgba(255,255,255,.7); }
+  #pages { flex: 1; width: 100%; overflow: hidden; position: relative; margin-top: 3vh; }
+  #strip { position: absolute; inset: 0; display: flex; transition: transform .45s cubic-bezier(.2,.8,.2,1); }
+  .page { flex: none; width: 100vw; height: 100%; display: grid; align-content: start; justify-content: center; padding: 2vh 8vw 0; }
+  .app { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 4px; border-radius: 14px; }
+  .app img { width: var(--ic); height: var(--ic); object-fit: contain; filter: drop-shadow(0 3px 6px rgba(0,0,0,.35)); pointer-events: none; }
+  .app span { font-size: 12.5px; text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+  .app:active img { filter: brightness(.7) drop-shadow(0 3px 6px rgba(0,0,0,.35)); }
+  .app.sel { background: rgba(255,255,255,.18); }
+  #dots { height: 7vh; display: flex; gap: 10px; align-items: center; justify-content: center; }
+  #dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.35); }
+  #dots i.on { background: rgba(255,255,255,.95); }
+  .empty { position: absolute; inset: 0; display: grid; place-items: center; font-size: 16px; color: rgba(255,255,255,.75); }
+</style>
+</head>
+<body>
+<div id="back"></div><div id="shade"></div>
+<div id="wrap">
+  <input id="q" placeholder="Ieškoti" spellcheck="false" autocomplete="off">
+  <div id="pages"><div id="strip"></div></div>
+  <div id="dots"></div>
+</div>
+<script src="i18n.js"></script>
+<script src="common.js"></script>
+<script>
+'use strict';
+let apps = [], shown = [], page = 0, pages = 1, cols = 7, rows = 5, sel = -1;
+const strip = $('#strip');
+
+async function loadApps() {
+  try { apps = await api('/api/apps'); } catch (e) { apps = []; }
+  filter();
+}
+
+function grid() {
+  const W = innerWidth, H = innerHeight;
+  cols = W >= 1700 ? 8 : W >= 1100 ? 7 : 6;
+  rows = H >= 1000 ? 5 : H >= 760 ? 4 : 3;
+  const ic = Math.round(Math.min(96, Math.max(56, Math.min(W / cols, H * .78 / rows) * .5)));
+  document.documentElement.style.setProperty('--ic', ic + 'px');
+  return { cellW: Math.min(160, (W * .84) / cols), cellH: Math.round(ic + 52) };
+}
+
+function filter() {
+  const q = fold($('#q').value.trim());
+  shown = q ? apps.filter(a => fold(a.name).includes(q)) : apps;
+  sel = q && shown.length ? 0 : -1;
+  page = 0;
+  draw();
+}
+function fold(s) {
+  return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+}
+
+function draw() {
+  const g = grid();
+  const per = cols * rows;
+  pages = Math.max(1, Math.ceil(shown.length / per));
+  strip.innerHTML = '';
+  for (let p = 0; p < pages; p++) {
+    const pg = el('div', { class: 'page', style: { gridTemplateColumns: `repeat(${cols}, ${g.cellW}px)`, gridAutoRows: g.cellH + 'px', rowGap: '2vh' } });
+    shown.slice(p * per, (p + 1) * per).forEach((a, i) => {
+      const idx = p * per + i;
+      const n = el('div', { class: 'app' + (idx === sel ? ' sel' : ''), title: a.name },
+        el('img', { src: apiURL(a.icon), loading: 'lazy', draggable: 'false', onerror: function () { this.src = apiURL('/ui/icons/app.svg'); } }),
+        el('span', null, a.name));
+      n.addEventListener('click', e => { e.stopPropagation(); launch(a); });
+      n.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); appMenu(a, e); });
+      pg.append(n);
+    });
+    strip.append(pg);
+  }
+  if (!shown.length) strip.append(el('div', { class: 'empty' }, apps.length ? 'Nieko nerasta' : 'Programų sąrašas ruošiamas…'));
+  go(page);
+}
+
+function go(p) {
+  page = Math.max(0, Math.min(pages - 1, p));
+  strip.style.transform = `translateX(${-page * 100}vw)`;
+  const d = $('#dots');
+  d.innerHTML = '';
+  if (pages > 1) for (let i = 0; i < pages; i++) d.append(el('i', { class: i === page ? 'on' : '', onclick: e => { e.stopPropagation(); go(i); } }));
+}
+
+function launch(a) {
+  close();
+  api('/api/apps/launch', { id: a.id });
+}
+function close() {
+  document.body.classList.remove('open');
+  api('/api/launchpad', { open: false });
+}
+
+function appMenu(a, e) {
+  showMenu([
+    { label: 'Atidaryti', action: () => launch(a) },
+    { label: 'Laikyti doke', check: (STATE.config.pinned || []).includes(a.id), action: () => api('/api/dock/pin', { id: a.id, pin: !(STATE.config.pinned || []).includes(a.id), index: -1 }) },
+  ], e.clientX, e.clientY);
+}
+
+// wheel and keyboard paging
+let wheelLock = 0;
+addEventListener('wheel', e => {
+  const now = Date.now();
+  if (now < wheelLock) return;
+  const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+  if (Math.abs(d) < 8) return;
+  wheelLock = now + 450;
+  go(page + (d > 0 ? 1 : -1));
+}, { passive: true });
+
+let dragX = null, swipedAt = 0;
+addEventListener('mousedown', e => { if (e.button === 0) dragX = e.clientX; });
+addEventListener('mouseup', e => {
+  if (dragX === null) return;
+  const dx = e.clientX - dragX; dragX = null;
+  if (Math.abs(dx) > 80) { swipedAt = Date.now(); go(page + (dx < 0 ? 1 : -1)); }
+});
+$('#wrap').addEventListener('click', e => {
+  if (e.target.closest('.app,#q,#dots') || Date.now() - swipedAt < 400) return;
+  close();
+});
+
+$('#q').addEventListener('input', filter);
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') { if ($('#q').value) { $('#q').value = ''; filter(); } else close(); return; }
+  const per = cols * rows;
+  if (e.key === 'Enter' && sel >= 0 && shown[sel]) { launch(shown[sel]); return; }
+  const mv = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols }[e.key];
+  if (mv !== undefined) {
+    e.preventDefault();
+    if (sel < 0) sel = page * per; else sel = Math.max(0, Math.min(shown.length - 1, sel + mv));
+    page = Math.floor(sel / per);
+    draw();
+    return;
+  }
+  if (e.key === 'PageDown') go(page + 1);
+  if (e.key === 'PageUp') go(page - 1);
+});
+
+function setBack() { $('#back').style.backgroundImage = `url("${wallpaperURL(STATE.wallV)}")`; }
+
+window.amberOpen = () => {
+  $('#q').value = '';
+  filter();
+  document.body.classList.remove('open');
+  requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('open')));
+  setTimeout(() => $('#q').focus(), 60);
+  loadApps();
+};
+on('launchpad', d => { if (!d.open) document.body.classList.remove('open'); });
+on('apps', loadApps);
+document.addEventListener('wallpaper', setBack);
+addEventListener('resize', draw);
+
+(async function init() {
+  await loadState();
+  setBack();
+  await loadApps();
+  window.amberOpen();
+})();
+</script>
+</body>
+</html>
