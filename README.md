@@ -23,6 +23,10 @@ Get **`Amber-Windows.zip`** from **[Releases](../../releases/latest)**, unzip it
 - **Files** — sidebar, icon and list views, Quick Look (`Space`), rename (`F2`), copy, drag into folders
 - **Settings** — appearance and accent colour, Dock, wallpapers (6 of Amber's own), sound, display, Wi‑Fi, battery, shortcuts, about this computer
 
+### New in 1.2
+
+- **Updates by itself** — Amber checks GitHub once a day; when there is a new version the amber menu shows *Update Amber…*, and *Settings → About → Check for Updates* checks right away. Amber downloads the new version, swaps it in and restarts.
+
 ### New in 1.1
 
 - **English** — Amber follows the Windows language; change it in *Settings → General → Language*

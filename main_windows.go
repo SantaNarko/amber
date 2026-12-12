@@ -82,6 +82,7 @@ func main() {
 	go loadCatalog()
 	go indexLoop()
 	go hotCornerLoop()
+	go updateLoop()
 	go dynamicWallLoop()
 	go weatherLoop()
 

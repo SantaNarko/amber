@@ -613,6 +613,17 @@ func routes(mux *http.ServeMux) {
 		return map[string]any{"on": tempTaskbar.Load()}
 	})
 	post(mux, "/api/appmenu", func(r req) any { appMenuAction(r.Action); return nil })
+	mux.HandleFunc("/api/update", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("fresh") == "1" {
+			writeJSON(w, checkAmberUpdate())
+			return
+		}
+		writeJSON(w, lastAmberUpdate())
+	})
+	post(mux, "/api/update/install", func(r req) any {
+		go installAmberUpdate()
+		return map[string]any{"ok": true}
+	})
 	post(mux, "/api/quit", func(r req) any {
 		go func() {
 			time.Sleep(150 * time.Millisecond)

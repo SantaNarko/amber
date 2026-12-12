@@ -485,8 +485,26 @@ RENDER.general = P => {
     row('Išeiti iš Amber', 'Windows užduočių juosta vėl bus parodyta', el('button', { class: 'btn danger', onclick: async () => { if (await confirmBox({ title: 'Išeiti iš Amber?', ok: 'Išeiti', icon: logo(56) })) api('/api/quit', {}); } }, 'Išeiti'))));
 };
 
+// ---- updates
+async function checkUpdates(btn) {
+  btn.disabled = true; btn.textContent = 'Tikrinama…';
+  const u = await api('/api/update?fresh=1').catch(e => ({ error: String(e) }));
+  btn.disabled = false; btn.textContent = 'Ieškoti atnaujinimų';
+  if (u.error) { toast('Nepavyko patikrinti atnaujinimų'); return; }
+  if (!u.newer) { toast('Turite naujausią Amber (' + u.current + ')'); return; }
+  const ok = await confirmBox({ title: 'Yra nauja Amber versija: ' + u.latest, text: (u.notes ? u.notes + '\n\n' : '') + (LANG === 'en' ? 'Amber downloads the new version and restarts by itself.' : 'Amber atsisiųs naują versiją ir pats paleis save iš naujo.'), ok: 'Atnaujinti', icon: logo(56) });
+  if (ok) { api('/api/update/install', {}); toast('Atsisiunčiama…', 4000); }
+}
+on('update-progress', d => {
+  if (d.error) toast('Atnaujinti nepavyko: ' + d.error, 4000);
+  else if (d.restart) toast('Amber paleidžiamas iš naujo…', 3000);
+});
+
 RENDER.about = async P => {
-  P.append(el('div', { class: 'hero', html: logo(72) }, el('h2', null, 'Amber'), el('p', null, 'Mac stiliaus apvalkalas Windows · versija 1.1')));
+  P.append(el('div', { class: 'hero', html: logo(72) }, el('h2', null, 'Amber'), el('p', null, 'Mac stiliaus apvalkalas Windows · versija 1.2')));
+  const upBtn = el('button', { class: 'btn' }, 'Ieškoti atnaujinimų');
+  upBtn.onclick = () => checkUpdates(upBtn);
+  P.append(grp(null, null, row('Atnaujinimai', 'Amber pats patikrina kartą per dieną', upBtn)));
   const box = el('div', { class: 'empty' }, 'Renkama informacija…');
   P.append(box);
   const s = await api('/api/sysinfo');

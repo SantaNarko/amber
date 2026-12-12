@@ -121,11 +121,13 @@
 let front = { name: 'Failai', page: 'finder' };
 let status = { battery: {}, wifi: {}, volume: {} };
 let weather = { ok: false };
+let update = null;
 let openName = null, dd = null, expanded = false;
 
 const MENUS = {
   logo: () => [
     { label: 'Apie šį kompiuterį', act: () => api('/api/window', { page: 'settings', arg: 'about' }) },
+    ...(update && update.newer ? [{ label: 'Atnaujinti Amber (' + update.latest + ')…', act: () => api('/api/window', { page: 'settings', arg: 'about' }) }] : []),
     '-',
     { label: 'Nustatymai…', act: () => api('/api/window', { page: 'settings' }) },
     { label: 'Programos', act: () => api('/api/launchpad', { open: true }) },
@@ -578,6 +580,7 @@ function weatherDD() {
   d.append(row('Orų nustatymai…', () => api('/api/window', { page: 'settings', arg: 'menubar' })));
   return d;
 }
+on('update', u => { update = u; });
 on('weather', w => { weather = w; if (!openName) buildRight(); });
 
 // ---------- events ----------
@@ -614,6 +617,7 @@ document.addEventListener('wallpaper', setWall);
   setWall();
   await refreshStatus();
   weather = await api('/api/weather').catch(() => ({ ok: false }));
+  update = await api('/api/update').catch(() => null);
   buildRight();
   setInterval(tickClock, 1000);
   setInterval(refreshStatus, 5000);

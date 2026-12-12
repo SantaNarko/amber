@@ -27,7 +27,7 @@ jobs:
           name: Amber ${{ inputs.tag }}
           make_latest: true
           body: |
-            **New in 1.1:** English (follows the Windows language), weather in the menu bar with a 5-day forecast, hot corners, a wallpaper that changes through the day, and unit conversion in Search.
+            **New in 1.2:** Amber updates itself — it checks once a day, the amber menu shows *Update Amber…* when a new version is out, and *Settings → About* has *Check for Updates*.
 
             Download **`Amber-Windows.zip`**, unzip and run `Amber.exe` (Windows 10 / 11). If Windows SmartScreen appears: **More info → Run anyway**.
           files: Amber-Windows.zip
