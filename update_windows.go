@@ -11,7 +11,7 @@ import (
 // Amber updates itself from GitHub Releases: a check once a day, the amber menu shows
 // "Update Amber…" when there is a new version, and Settings → About can check by hand.
 
-const amberVersion = "1.2.0"
+const amberVersion = "1.2.1"
 
 var (
 	updMu       sync.Mutex
