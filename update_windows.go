@@ -21,7 +21,7 @@ var (
 )
 
 func checkAmberUpdate() UpdateInfo {
-	info := checkForUpdate("SantaNarko/amber", amberVersion, amberAsset)
+	info := checkForUpdate("Vakajank-cy/amber", amberVersion, amberAsset)
 	if info.Error == "" {
 		updMu.Lock()
 		updLast = info

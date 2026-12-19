@@ -39,7 +39,7 @@ Get **`Amber-Windows.zip`** from **[Releases](../../releases/latest)**, unzip it
 
 ## Islet
 
-If `Islet.exe` ([Islet](https://github.com/SantaNarko/Islet-WinIsland), a Dynamic Island for Windows) is next to `Amber.exe` or in Downloads, Desktop or Documents, Amber can start it too: *Settings → General*.
+If `Islet.exe` ([Islet](https://github.com/Vakajank-cy/Islet-WinIsland), a Dynamic Island for Windows) is next to `Amber.exe` or in Downloads, Desktop or Documents, Amber can start it too: *Settings → General*.
 
 ## How it's built
 
@@ -49,4 +49,4 @@ Build from Linux or macOS with Go 1.24+: `./build.sh` (dependencies are in `thir
 
 ## License
 
-[MIT](LICENSE) © 2026 Vakaris Jonas Jankauskas (SantaNarko)
+[MIT](LICENSE) © 2026 Vakaris Jonas Jankauskas (Vakajank-cy)
